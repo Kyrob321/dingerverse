@@ -179,7 +179,7 @@ class Game {
       ${XMAS_LOGO}
       <div class="spacer"></div>
       <div class="coins"><b class="who">${esc(sv.name)}</b> · ${fmt(sv.coins)} ¢ · LONGEST ${fmt(sv.longest)} FT</div>
-      <button class="btn hot" data-act="run">DERBY RUN<small>5 planets · perks · bosses · one shot</small></button>
+      <button class="btn hot" data-act="run">DERBY RUN<small>Beat each target to reach the next planet · 5 planets</small></button>
       <div class="row">
         <button class="btn sun" data-act="quick">QUICK<small>any planet</small></button>
         <button class="btn volt" data-act="versus">VERSUS<small>2 players · 1 phone</small></button>
@@ -573,6 +573,24 @@ class Game {
     return m;
   }
 
+  // Derby Run progress: the 5 planets, then this planet's steps (ROUND 1 › BOSS › BONUS › next planet).
+  // stage: 'r1' | 'boss' | 'bonus'; done marks the current step as cleared.
+  runMap(stage, done = false) {
+    const r = this.run, at = r.planetIdx, next = PLANETS[at + 1];
+    const steps = [['r1', 'ROUND 1'], ['boss', 'BOSS'], ['bonus', 'BONUS'], ['next', next ? next.short : 'FINISH']];
+    const cur = steps.findIndex(x => x[0] === stage) + (done ? 1 : 0);
+    return `<div class="runmap">
+      <div class="rm-planets">${PLANETS.map((p, i) => `<i class="${i < at ? 'done' : i === at ? 'now' : ''}"><b>${i < at ? '✓' : i + 1}</b>${p.short}</i>`).join('')}</div>
+      <div class="rm-steps">${steps.map((x, i) => `<span class="${i < cur ? 'done' : i === cur ? 'now' : ''}">${i < cur ? '✓ ' : ''}${x[1]}</span>`).join('<em>›</em>')}</div>
+    </div>`;
+  }
+  // one plain sentence: what this round has to do
+  goalLine() {
+    const r = this.run, p = this.planet(), next = PLANETS[r.planetIdx + 1], t = `<b style="color:var(--sun)">${fmt(this.target())} FT</b>`;
+    if (!r.boss) return `Hit ${t} of homers to face the boss.`;
+    return next ? `Beat the boss: ${t} clears ${p.short} and opens ${next.short}.` : `Beat the final boss: ${t} wins the whole galaxy.`;
+  }
+
   roundIntro() {
     const r = this.run, p = this.planet();
     this.menuMode(p);
@@ -582,8 +600,8 @@ class Game {
       <p class="sub">${label}</p>
       <div class="h1" style="font-size:clamp(34px,11vw,56px)">${p.name}</div>
       <div class="event" style="background:${r.boss ? 'var(--hot)' : 'var(--paper)'};color:${r.boss ? 'var(--paper)' : 'var(--ink)'}"><span>ON THE MOUND</span><b>${pc.name}</b><span>${pc.pitches.map(x => PITCHES[x].name).join(' · ')}</span></div>
-      <p class="sub">${p.blurb}</p>
-      ${r.mode !== 'versus' ? `<p class="sub">BEAT <b style="color:var(--sun)">${fmt(this.target())}</b> FT · ${this.swingsMax()} SWINGS · ${this.outsMax()} OUTS</p>` : ''}
+      ${r.mode === 'run' ? this.runMap(r.boss ? 'boss' : 'r1') + `<p class="sub goal">${this.goalLine()}<br><span class="fine">${this.swingsMax()} swings · ${this.outsMax()} outs · miss the target and the run ends</span></p>`
+        : `<p class="sub">${p.blurb}</p>${r.mode !== 'versus' ? `<p class="sub">BEAT <b style="color:var(--sun)">${fmt(this.target())}</b> FT · ${this.swingsMax()} SWINGS · ${this.outsMax()} OUTS</p>` : ''}`}
       <p class="sub">DIFFICULTY: ${(DIFFS[this.save.settings.diff] || DIFFS.pro).name}</p>
       <div class="spacer"></div>
       <button class="btn hot" data-act="play">PLAY BALL ▶</button>
@@ -829,6 +847,8 @@ class Game {
         <tr><td>Longest</td><td>${fmt(r.longest)} ft</td></tr>
         <tr><td>Challenge cards</td><td>+${fmt(r.cardPts)} ft</td></tr>
         <tr><td>Coins</td><td>+${fmt(coins)} ¢</td></tr></table></div>
+      ${r.mode === 'run' ? (pass ? this.runMap(r.boss ? 'boss' : 'r1', true) + `<p class="sub goal">${r.boss ? `NEXT: <b>BONUS STAGE</b>, then ${PLANETS[r.planetIdx + 1] ? `<b>${PLANETS[r.planetIdx + 1].short}</b>` : '<b>THE FINISH</b>'}` : `NEXT: <b>BOSS ROUND</b>, beat ${fmt(p.target[1])} FT`}</p>`
+        : `<p class="sub goal">Needed <b>${fmt(this.target())} FT</b>, short by <b style="color:var(--pink)">${fmt(this.target() - r.score)} FT</b>. The run ends here.</p>`) : ''}
       <div class="spacer"></div>
       <button class="btn hot" data-act="next">${r.mode === 'quick' ? 'BACK TO MENU' : pass ? 'PICK A PERK ▶' : 'SEE THE DAMAGE'}</button>
       ${r.mode === 'quick' ? '<button class="btn" data-act="again">RUN IT BACK</button>' : ''}`, {
@@ -853,8 +873,10 @@ class Game {
     const kind = r.planetIdx % 2 === 0 ? 'bomb' : 'glass';
     const info = kind === 'bomb' ? ['BOMB SQUAD', 'Hit 4 homers in 14 pitches. Bombs have a red outline and a lit fuse: LET THEM GO. Hit 3 bombs and you’re out.'] : ['GLASS HOUSE', 'One ride through a city of glass. Smash 10 things.'];
     this.menuMode(this.planet());
+    const nx = PLANETS[r.planetIdx + 1];
     this.screen(`<div class="spacer"></div><p class="sub">BONUS STAGE</p><div class="h1">${info[0]}</div>
-      <div class="panel help">${info[1]}<br><br><b>Win it:</b> a free extra perk + 150 ¢.</div>
+      ${this.runMap('bonus')}
+      <div class="panel help">${info[1]}<br><br><b>Win it:</b> a free extra perk + 150 ¢.<br><b>Win or lose</b>, ${nx ? `you're off to ${nx.short} next` : 'the run is complete'}.</div>
       <div class="spacer"></div>
       <button class="btn hot" data-act="go">LET'S GO</button><button class="btn ghost" data-act="skip">SKIP</button>`, {
       go: () => this.startMini(kind, true), skip: () => this.nextPlanet(),

@@ -276,3 +276,19 @@ textarea.code { display: block; width: 100%; height: 110px; margin: 14px 0; padd
 #xmas .lights i { position: relative; top: calc(var(--y) + 8px); width: 10px; height: 15px; border-radius: 50% 50% 45% 45%; background: var(--c); box-shadow: 0 0 10px 3px var(--c); animation: bulb 1.4s ease-in-out infinite; }
 #xmas .lights i::before { content: ''; position: absolute; left: 2px; top: -5px; width: 6px; height: 6px; background: #2a2a2a; border-radius: 2px; }
 @keyframes bulb { 0%, 100% { opacity: 1; filter: brightness(1.15) } 50% { opacity: .45; filter: brightness(.7); box-shadow: 0 0 2px 0 var(--c) } }
+
+/* Derby Run map: planets track + this planet's steps */
+.runmap { width: 100%; max-width: 440px; margin: 10px auto 6px; }
+.rm-planets { display: flex; justify-content: space-between; gap: 4px; }
+.rm-planets i { flex: 1; font: 900 italic 9px/1.1 var(--cond); letter-spacing: .02em; text-align: center; color: var(--paper); opacity: .5; font-style: normal; }
+.rm-planets i b { display: block; width: 26px; height: 26px; margin: 0 auto 3px; border-radius: 50%; border: 3px solid var(--ink);
+  background: #3a3550; color: var(--paper); font: 13px/20px var(--slam); box-shadow: 2px 2px 0 var(--ink); }
+.rm-planets i.done { opacity: .85; } .rm-planets i.done b { background: var(--green); color: var(--ink); }
+.rm-planets i.now { opacity: 1; color: var(--sun); } .rm-planets i.now b { background: var(--sun); color: var(--ink); transform: scale(1.15); }
+.rm-steps { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.rm-steps span { font: 900 italic 12px var(--cond); padding: 3px 7px; border: 2px solid var(--ink); background: #3a3550; color: var(--paper); opacity: .6; }
+.rm-steps span.done { background: var(--green); color: var(--ink); opacity: .9; }
+.rm-steps span.now { background: var(--sun); color: var(--ink); opacity: 1; box-shadow: 2px 2px 0 var(--ink); }
+.rm-steps em { color: var(--paper); opacity: .6; font-style: normal; font-weight: 900; }
+.sub.goal { font-size: 16px; line-height: 1.3; margin: 4px 0; }
+.sub.goal .fine { font-size: 13px; opacity: .8; }

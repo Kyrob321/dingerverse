@@ -116,6 +116,25 @@ export class Batting {
     this._tip = new THREE.Vector3(); this._mid = new THREE.Vector3();
     this.ball = makeBall(cfg.ball.kind, 0.075);
     this.ball.visible = false; scene.add(this.ball);
+    // a hit ball gets a gold glow (same size on screen at any distance) and a shadow on the grass,
+    // so it never gets lost against snow or sky and you can see where it comes down
+    if (!this.halo) {
+      // tracker ring: gold with a dark outline, readable on white snow, bright sky or grass
+      const rc = document.createElement('canvas'); rc.width = rc.height = 128; const rg = rc.getContext('2d');
+      const glow = rg.createRadialGradient(64, 64, 10, 64, 64, 62); glow.addColorStop(0, 'rgba(255,194,26,.45)'); glow.addColorStop(1, 'rgba(255,194,26,0)');
+      rg.fillStyle = glow; rg.fillRect(0, 0, 128, 128);
+      rg.lineWidth = 14; rg.strokeStyle = 'rgba(14,11,22,.9)'; rg.beginPath(); rg.arc(64, 64, 40, 0, 7); rg.stroke();
+      rg.lineWidth = 7; rg.strokeStyle = '#ffd21a'; rg.beginPath(); rg.arc(64, 64, 40, 0, 7); rg.stroke();
+      this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(rc), transparent: true, depthWrite: false, depthTest: false, sizeAttenuation: false }));
+      this.halo.renderOrder = 8;
+      const c = document.createElement('canvas'); c.width = c.height = 64; const g2 = c.getContext('2d');
+      const gr = g2.createRadialGradient(32, 32, 0, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64);
+      this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+      this.shadow.rotation.x = -Math.PI / 2;
+    }
+    this.halo.visible = this.shadow.visible = false;
+    scene.add(this.halo, this.shadow);
     this.trails = this.g.trails;
     scene.add(this.reticleGrp, this.zone);
     this.particles = this.g.particles;
@@ -129,7 +148,7 @@ export class Batting {
 
   exit() {
     this.state = 'off';
-    for (const o of [this.batter, this.pitcher, this.ball, this.reticleGrp, this.zone, ...(this.extras || [])]) o?.parent?.remove(o);
+    for (const o of [this.batter, this.pitcher, this.ball, this.halo, this.shadow, this.reticleGrp, this.zone, ...(this.extras || [])]) o?.parent?.remove(o);
     this.ribbon?.dispose(); this.ribbon = null;
   }
 
@@ -292,6 +311,12 @@ export class Batting {
     const sim = simulateHit(res.ev, res.la, res.spray, g, fFt);
     const fair = Math.abs(res.spray) <= 45;
     const hr = fair && sim.cross && sim.cross.y > 3.4;
+    if (fair && !hr && sim.cross) {
+      const c = sim.cross, ci = sim.pts.findIndex(q => q.t >= c.t - 1e-6), pts = sim.pts.slice(0, ci + 1);
+      let d = c.d, y = c.y, vh = -Math.max(2, c.vh * 0.25), vy = Math.min(0, c.vy) * 0.3, t = c.t;
+      while (y > 0 && pts.length < 2000) { vy -= g / 120; d += vh / 120; y += vy / 120; t += 1 / 120; pts.push({ t, d, y: Math.max(0, y), vh, vy }); }
+      sim.pts = pts; sim.carryFt = c.d / FT; sim.hangTime = t; sim.wallIdx = ci;
+    }
     res.sim = sim; res.hr = hr; res.fenceFt = fFt;
     if (hr) res.path = homerPath(res, this.cfg.crew?.id);
     const power = THREE.MathUtils.clamp((res.ev - 60) / 60, 0.2, 1);
@@ -442,6 +467,7 @@ export class Batting {
 
   reset() {
     this.swingT = -1; this.load = 0; this.ball.visible = false; this.ball.scale.setScalar(1); this.hit = null; this.pending = null;
+    if (this.halo) this.halo.visible = this.shadow.visible = false;
     this.g.slowmo = 1;
     this.g.hud.flipPrompt(false);
     // re-attach bat if flipped
@@ -456,7 +482,7 @@ export class Batting {
     const h = this.hit; if (!h) return;
     const { res } = h;
     const sim = res.sim;
-    h.t += dt * (res.hr ? 1.25 : 1.6);
+    h.t += dt * (res.hr ? 1.25 : Math.max(1.6, sim.hangTime / 2.6)); // outs play all the way down, never cut off mid-air
     const pts = sim.pts;
     let i = Math.min(pts.length - 1, Math.floor(h.t * 120)), p;
     if (res.hr) {
@@ -468,9 +494,17 @@ export class Batting {
     const pos = sim.dir.clone().multiplyScalar(p.d); pos.y = p.y; pos.z += CONTACT_Z;
     this.ball.position.copy(pos);
     this.ball.fx.tick(dt);
+    if (!res.hr && sim.wallIdx && i >= sim.wallIdx && !h.wall) { h.wall = true; sfx.thud(); this.particles.burst(pos, 14, { color: '#ffffff', speed: 4, size: 0.35 }); }
     // a homer swells to ride size (0.075 → 0.6 m) as it leaves the park, so the ride's big ball isn't a jump
     const grow = res.hr ? smooth(0.3, 0.97, h.k) : 0;
     this.ball.scale.setScalar(1 + 7 * grow);
+    const out = 1 - smooth(0.55, 0.85, res.hr ? h.k : 0); // homers hand the glow over to the ride's big ball
+    this.halo.visible = this.ball.visible && out > 0.01; this.halo.position.copy(pos);
+    this.halo.material.opacity = 0.95 * out; this.halo.scale.setScalar(0.085 + 0.008 * Math.sin(h.t * 12));
+    this.shadow.visible = this.ball.visible && out > 0.01 && pos.y < 60;
+    this.shadow.position.set(pos.x, 0.04, pos.z);
+    const sh = 1.2 + pos.y * 0.03; this.shadow.scale.set(sh, sh, 1);
+    this.shadow.material.opacity = out * Math.max(0.25, 1 - pos.y / 60);
     if (this.ball.visible) this.trails.emit(this.cfg.ball.kind, pos, THREE.MathUtils.lerp(0.16 + Math.min(0.5, h.t * 0.25), 1, grow));
     const nuclear = this.cfg.mods().nuclear;
     if (nuclear) { this.particles.trail(pos, '#ff5a1f', 0.6, 0.5); this.particles.trail(pos, '#ffe600', 0.4, 0.4); }
@@ -503,9 +537,11 @@ export class Batting {
       this.timer = 0; this.hit = null;
       return;
     }
-    if (!res.hr && (i >= pts.length - 1 || h.t > 3.2) && this.state !== 'done') {
-      const why = Math.abs(res.spray) > 45 ? 'FOUL BALL' : res.la < 8 ? pick(['WORM BURNER', 'ROLLED OVER', 'GROUNDED OUT']) : res.la > 52 ? pick(['POPPED UP', 'SKY HIGH POP']) : (sim.carryFt > res.fenceFt * 0.9 ? 'OFF THE WALL!' : pick(['CAN OF CORN', 'LAZY FLY', 'LINED OUT']));
-      if (Math.abs(res.spray) <= 45) this.g.hud.callout(why, 'meh');
+    if (!res.hr && i >= pts.length - 1 && this.state !== 'done') {
+      const why = Math.abs(res.spray) > 45 ? 'FOUL BALL' : res.la < 8 ? pick(['WORM BURNER', 'ROLLED OVER', 'GROUNDED OUT']) : res.la > 52 ? pick(['POPPED UP', 'SKY HIGH POP']) : (sim.wallIdx ? 'OFF THE WALL!' : pick(['CAN OF CORN', 'LAZY FLY', 'LINED OUT']));
+      // say how far it went and how far the wall is, so a deep fly can't be mistaken for a homer
+      const ft = Math.round(sim.carryFt), shortBy = Math.max(0, Math.round(res.fenceFt - ft));
+      if (Math.abs(res.spray) <= 45) this.g.hud.callout(res.la >= 8 && ft > 120 ? `${why} · ${ft} FT${sim.wallIdx ? '' : ` · ${shortBy} SHORT`}` : why, 'meh');
       this.particles.burst(pos, 10, { color: this.cfg.planet.dirt, speed: 3, size: 0.4 });
       this.finish({ type: 'out', why, res }, 0.6);
     }
