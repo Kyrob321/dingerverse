@@ -472,7 +472,7 @@ export class Batting {
     this.g.hud.flipPrompt(false);
     // re-attach bat if flipped
     const bat = this.batter.userData.bat;
-    if (bat.parent !== this.batter.userData.hands) { this.batter.userData.hands.add(bat); bat.position.set(0, 0, 0); bat.rotation.set(0, 0, 0); }
+    if (bat.parent !== this.batter.userData.hands) { this.batter.userData.hands.add(bat); bat.position.set(0, this.batter.userData.batY ?? 0, 0); bat.rotation.set(0, 0, 0); }
     this.flyBat = null;
     playClip(this.pitcher, 'idle');
     this.resetCamera();

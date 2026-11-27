@@ -29,6 +29,34 @@ function hat(root, head, color, big = 1, mat = null) {
   head.add(helm, brim);
 }
 
+// Two-handed grip. Blocky arms are rigid boxes hinged at the shoulder, so each arm is aimed straight at its spot on the
+// bat handle (fist centre on the bat), and the hands are nudged until both arms can reach. Right-handed: left hand
+// at the bottom by the knob, right hand stacked above it. gripY = metres up the bat from the hands origin.
+const ARM_FIST = { 'arm-left': new THREE.Vector3(0.2, -0.82, 0), 'arm-right': new THREE.Vector3(-0.2, -0.82, 0) };
+const _t = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
+function gripPoint(hands, y, out) { hands.updateMatrix(); return out.set(0, y, 0).applyMatrix4(hands.matrix); }
+const _qa = new THREE.Quaternion();
+function gripArms(root, arms = ['arm-left', 'arm-right'], nudge = true, w = null) {
+  const { c, hands, gripY } = root.userData, P = c.parts;
+  const ys = arms.map(n => gripY[n === 'arm-left' ? 0 : 1]);
+  if (nudge) for (let it = 0; it < 8; it++) {
+    const shift = _e.set(0, 0, 0);
+    arms.forEach((n, i) => {
+      const arm = P[n], L = ARM_FIST[n].length();
+      _d.subVectors(gripPoint(hands, ys[i], _t), arm.position); const dist = _d.length();
+      shift.addScaledVector(_d.normalize(), (L - dist) / arms.length);
+    });
+    hands.position.add(shift);
+    if (shift.lengthSq() < 1e-8) break;
+  }
+  arms.forEach((n, i) => {
+    const arm = P[n];
+    _d.subVectors(gripPoint(hands, ys[i], _t), arm.position).normalize();
+    _qa.setFromUnitVectors(_e.copy(ARM_FIST[n]).normalize(), _d);
+    if (w && w[i] < 1) arm.quaternion.slerp(_qa, w[i]); else arm.quaternion.copy(_qa);
+  });
+}
+
 function restore(c, names) { for (const n of names) { const r = c.rest[n]; if (r) { c.parts[n].position.copy(r.p); c.parts[n].quaternion.copy(r.q); } } }
 const JOINTS = ['torso', 'arm-left', 'arm-right', 'leg-left', 'leg-right', 'head'];
 
@@ -51,67 +79,96 @@ export function buildBatter(crew, bat, bighead = false) {
   const root = c.root;
   root.userData = { c, hips: c.holder, hands, bat: batMesh, kind: 'blocky', gear };
   root.userData.handsRest = hands.position.clone(); root.userData.tb = tb;
+  root.userData.gripY = [0.0, 0.17]; root.userData.armFist = ARM_FIST; root.userData.batY = batMesh.position.y;
   setBatterPose(root, 0, -1);
   return root;
 }
 
+// Swing keyframes in the body frame (torso's parent: +z toward the plate, +x toward the pitcher, -x toward the catcher,
+// units = model units, shoulders at y≈1.8). hands = grip origin, dir = bat direction (knob → barrel), yaw = torso turn.
+// Swing keys are in swingT (0 → 1.1); the game makes contact at swingT 0.6, so the bat is level over the plate there.
+const BK = (t, pos, dir, yaw) => ({ t, pos: new THREE.Vector3(...pos), q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...dir).normalize()), yaw });
+const STANCE = BK(0, [-0.45, 1.55, 0.45], [-0.8, 1, -0.15], -0.35);
+const LOADED = BK(0, [-0.6, 1.6, 0.38], [-1, 0.8, -0.25], -0.7);
+const SWING = [LOADED,
+  BK(0.3, [-0.25, 1.3, 0.55], [-0.9, 0.25, -0.3], -0.25),   // hands drop and drive, barrel lags flat behind
+  BK(0.6, [0.12, 1.15, 0.62], [0.25, -0.08, 1], 0.6),        // contact: bat level over the plate
+  BK(0.8, [0.45, 1.25, 0.45], [0.95, 0.15, 0.2], 1.3),       // extension toward the pitcher
+  BK(1.1, [0.42, 1.75, -0.1], [-0.35, 0.45, -1], 1.9)];      // finish: wrapped over the front shoulder
+const HERO = BK(0, [-0.55, 1.45, 0.65], [-0.15, 0.85, -0.5], 0);
+const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _yq = new THREE.Quaternion(), _Y = new THREE.Vector3(0, 1, 0);
+function placeBat(root, pos, q, yaw) {
+  const { c, hands } = root.userData, torso = c.parts.torso;
+  torso.rotation.y = yaw;
+  _yq.setFromAxisAngle(_Y, -yaw);
+  hands.position.copy(pos).sub(torso.position).applyQuaternion(_yq);
+  hands.quaternion.copy(_yq).multiply(q);
+}
+function blendKeys(A, B, k) {
+  _p.lerpVectors(A.pos, B.pos, k); _q.slerpQuaternions(A.q, B.q, k);
+  return lerp(A.yaw, B.yaw, k);
+}
+
 export function setBatterPose(root, load = 0, swingT = -1) {
-  const { c, hands, handsRest } = root.userData;
+  const { c } = root.userData;
   const P = c.parts;
   restore(c, JOINTS);
-  if (handsRest) hands.position.copy(handsRest);
-  const legL = P['leg-left'], legR = P['leg-right'], armL = P['arm-left'], armR = P['arm-right'], torso = P.torso;
+  const legL = P['leg-left'], legR = P['leg-right'];
   legL.rotation.z = 0.18; legR.rotation.z = -0.18;
   if (swingT < 0) {
-    // stance → loaded
-    torso.rotation.y = -0.35 - 0.35 * load;
-    hands.rotation.set(-0.25 - 0.15 * load, 0, 0.55 + 0.2 * load, 'YXZ');
+    // stance → loaded: hands by the back shoulder, bat cocked
+    const yaw = blendKeys(STANCE, LOADED, load);
+    placeBat(root, _p, _q, yaw);
     legL.rotation.z = 0.18 + 0.45 * load;
-    armL.rotation.set(-1.75, 0, -0.55); armR.rotation.set(-1.95, 0, 0.35);
     c.holder.position.y = -0.03 * load;
   } else {
-    const s = ease(Math.min(1, swingT));
-    torso.rotation.y = lerp(-0.7, 2.0, s);
-    // bat: from cocked-up to flat through the zone, then wrapped around
-    const k1 = Math.min(1, s / 0.55), k2 = Math.max(0, (s - 0.55) / 0.45);
-    const rx = lerp(lerp(-0.4, Math.PI / 2, k1), Math.PI / 2 + 0.5, k2);
-    const ry = lerp(lerp(0, -0.8, k1), -1.5, k2);
-    const rz = lerp(0.75, 0, k1);
-    hands.rotation.set(rx, ry, rz, 'YXZ');
-    armL.rotation.set(lerp(-1.75, -1.5, s), 0, lerp(-0.55, -0.2, s));
-    armR.rotation.set(lerp(-1.95, -1.4, s), 0, lerp(0.35, 0.6, s));
+    const t = Math.min(SWING[SWING.length - 1].t, swingT);
+    let i = 0; while (i < SWING.length - 2 && t > SWING[i + 1].t) i++;
+    const A = SWING[i], B = SWING[i + 1], k = THREE.MathUtils.clamp((t - A.t) / (B.t - A.t), 0, 1);
+    const yaw = blendKeys(A, B, k);
+    placeBat(root, _p, _q, yaw);
+    const s = ease(Math.min(1, swingT / 0.8));
     legL.rotation.z = lerp(0.6, 0.12, Math.min(1, s * 2));
     legR.rotation.z = -0.18; legR.rotation.y = s * 0.6;
     c.holder.position.y = 0;
   }
+  root.userData.twoHands = true;
+  gripArms(root);
 }
 
 // Locker pose: standing tall facing forward, bat resting on the right shoulder. b = breathing 0..1.
 export function setHeroPose(root, b = 0) {
-  const { c, hands, handsRest, tb } = root.userData;
+  const { c, handsRest } = root.userData;
   const P = c.parts;
   restore(c, JOINTS);
-  const w = tb.max.x - tb.min.x, h = tb.max.y - tb.min.y, d = tb.max.z - tb.min.z;
-  hands.position.set(tb.min.x - w * 0.05, tb.min.y + h * 0.62, tb.max.z + d * 0.35);
-  hands.rotation.set(-0.55, 0, 0.5, 'YXZ');
-  P['arm-right'].rotation.set(-1.15, 0, -0.15);
+  // right fist low in front of the chest, barrel leaning back onto the right shoulder
+  placeBat(root, HERO.pos, HERO.q, 0.05 * b);
   P['arm-left'].rotation.set(0.05 * b, 0, 0.12);
   P['leg-left'].rotation.z = 0.08; P['leg-right'].rotation.z = -0.08;
-  P.torso.rotation.y = 0.05 * b; P.head.rotation.y = -0.1 + 0.08 * b;
+  P.head.rotation.y = -0.1 + 0.08 * b;
   c.holder.position.y = 0.01 * b;
+  root.userData.twoHands = false;
+  gripArms(root, ['arm-right']);
   return handsRest;
 }
 // Snapshot / blend of a batter's joint state (for smooth moves between the locker pose and the stance).
 const SNAP = [...JOINTS];
 export function snapPose(root) {
-  const { c, hands } = root.userData;
-  return { q: SNAP.map(n => c.parts[n].quaternion.clone()), p: SNAP.map(n => c.parts[n].position.clone()), hq: hands.quaternion.clone(), hp: hands.position.clone(), y: c.holder.position.y };
+  const { c, hands } = root.userData, torso = c.parts.torso;
+  // bat in the body frame (undo the torso turn) so blends move it along a short, natural arc
+  const yaw = torso.rotation.y; _yq.setFromAxisAngle(_Y, yaw);
+  const bp = hands.position.clone().applyQuaternion(_yq).add(torso.position), bq = _yq.clone().multiply(hands.quaternion);
+  return { q: SNAP.map(n => c.parts[n].quaternion.clone()), p: SNAP.map(n => c.parts[n].position.clone()), bp, bq, yaw, y: c.holder.position.y, two: root.userData.twoHands ? 1 : 0 };
 }
 export function blendPose(root, A, B, k) {
-  const { c, hands } = root.userData;
+  const { c } = root.userData;
   SNAP.forEach((n, i) => { c.parts[n].quaternion.slerpQuaternions(A.q[i], B.q[i], k); c.parts[n].position.lerpVectors(A.p[i], B.p[i], k); });
-  hands.quaternion.slerpQuaternions(A.hq, B.hq, k); hands.position.lerpVectors(A.hp, B.hp, k);
   c.holder.position.y = lerp(A.y, B.y, k);
+  _p.lerpVectors(A.bp, B.bp, k); _q.slerpQuaternions(A.bq, B.bq, k);
+  placeBat(root, _p, _q, lerp(A.yaw, B.yaw, k));
+  // keep the fists on the handle while blending: right hand always, left hand fading on/off the bat
+  gripArms(root, ['arm-right'], true);
+  gripArms(root, ['arm-left'], false, [lerp(A.two ?? 0, B.two ?? 0, k)]);
 }
 
 // Pitcher faces +Z (toward home).
