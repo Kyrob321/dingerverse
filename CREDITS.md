@@ -63,3 +63,5 @@ The intro melody is "We Wish You a Merry Christmas", a traditional English carol
 ## Tools
 
 Blender (https://www.blender.org, GPL) was used offline to prepare the models; nothing from Blender ships with the game.
+
+- Home-screen icon (game/icons/*.png): original art drawn in code for this game (game/tests/icon.js).
