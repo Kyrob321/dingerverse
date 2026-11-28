@@ -1,6 +1,6 @@
 // Batting: pitches, the aim-and-release swing, contact model, batted-ball flight.
 import * as THREE from 'three';
-import { PITCHES, CALLS, DIFFS } from './data.js';
+import { PITCHES, CALLS, DIFFS, PLANETS } from './data.js';
 import { buildBatter, buildPitcher, setBatterPose, setPitcherPose, play as playClip, tick as tickChar } from './blocky.js';
 import { FT, dirFromSpray, fenceFeet } from './stadium.js';
 import { part, toon } from './toon.js';
@@ -47,6 +47,9 @@ export function simulateHit(ev, la, spray, g, fenceFt) {
 // A homer never comes back down on screen: it climbs from the bat to the fence on a smooth curve and arrives at
 // exactly the height, speed and climb angle the ride starts with (rideStartState), so the ride carries straight on.
 // (d, y) curve: cubic Bezier whose control heights never decrease, so the ball only ever rises.
+// per planet step (planet index; boss +0.5): faster pitches, tighter timing window, more break, fewer strikes
+export const HEAT = { speed: 0.07, win: 0.04, brk: 0.15, zone: 0.015 };
+
 export function homerPath(res, crewId) {
   const c = res.sim.cross;
   const st = rideStartState({ vh: c.vh, vy: c.vy, y: c.y }, crewId);
@@ -153,6 +156,13 @@ export class Batting {
   }
 
   diff() { return DIFFS[this.g.save?.settings?.diff] || DIFFS.pro; }
+  // Planet heat: pitchers get nastier the deeper you go (planet order), a boss half a step more.
+  // Black Hole boss (tier 4.5): pitches ~31% faster, ~67% more break, timing window 18% tighter.
+  heat() {
+    const i = Math.max(0, PLANETS.findIndex(p => p.id === this.cfg.planet?.id));
+    const tier = i + (this.cfg.boss ? 0.5 : 0);
+    return { tier, speed: 1 + HEAT.speed * tier, win: 1 - HEAT.win * tier, brk: 1 + HEAT.brk * tier, zone: HEAT.zone * tier };
+  }
   setReticleScale() {
     const m = this.cfg.mods();
     let r = 0.135 + this.cfg.crew.stats.eye * 0.012;
@@ -215,9 +225,10 @@ export class Batting {
     const m = this.cfg.mods();
     const type = forceType || pick(pc.pitches);
     const P = PITCHES[type];
-    let mph = (P.mph + (Math.random() * 4 - 2)) * (0.92 + 0.08 * pc.speed);
+    const Ht = this.heat();
+    let mph = (P.mph + (Math.random() * 4 - 2)) * (0.92 + 0.08 * pc.speed) * Ht.speed;
     const D = this.diff();
-    const inZone = Math.random() < Math.max(m.easy ? 0.85 : 0, D.zone);
+    const inZone = Math.random() < Math.max(m.easy ? 0.85 : 0, D.zone - Ht.zone);
     let px, py;
     if (inZone) { px = THREE.MathUtils.lerp(ZONE.x0 + 0.04, ZONE.x1 - 0.04, Math.random()); py = THREE.MathUtils.lerp(ZONE.y0 + 0.05, ZONE.y1 - 0.05, Math.random()); }
     else {
@@ -226,7 +237,7 @@ export class Batting {
       py = side === 2 ? ZONE.y0 - 0.12 - Math.random() * 0.15 : side === 3 ? ZONE.y1 + 0.1 + Math.random() * 0.12 : THREE.MathUtils.lerp(ZONE.y0, ZONE.y1, Math.random());
     }
     const T = (RELEASE.distanceTo(new THREE.Vector3(px, py, CONTACT_Z))) / (mph * 0.44704 * 0.95 * D.pace);
-    this.pitch = { type, P, mph: Math.round(mph), px, py, T, inZone: px > ZONE.x0 - 0.04 && px < ZONE.x1 + 0.04 && py > ZONE.y0 - 0.04 && py < ZONE.y1 + 0.04, t: 0, brk: new THREE.Vector2(P.brk[0], P.brk[1]) };
+    this.pitch = { type, P, mph: Math.round(mph), px, py, T, inZone: px > ZONE.x0 - 0.04 && px < ZONE.x1 + 0.04 && py > ZONE.y0 - 0.04 && py < ZONE.y1 + 0.04, t: 0, brk: new THREE.Vector2(P.brk[0], P.brk[1]).multiplyScalar(Ht.brk) };
     this.ball.visible = true;
     setBomb(this.ball, !!P.bomb);
     this.g.hud.pitchTag(P.name, this.pitch.mph, P.col);
@@ -258,8 +269,9 @@ export class Batting {
     const dist = Math.hypot(dx, dy);
     const st = this.cfg.crew.stats;
     const D = this.diff();
-    let win = (0.105 + st.timing * 0.006) * D.win;
-    let perfWin = (0.006 + st.timing * 0.0022) * D.win;
+    const Ht = this.heat();
+    let win = (0.105 + st.timing * 0.006) * D.win * Ht.win;
+    let perfWin = (0.006 + st.timing * 0.0022) * D.win * Ht.win;
     if (this.cfg.crew.id === 'rattle') perfWin *= 2;
     if (m.slowmo) { win *= 1.15; }
     const res = { pitch: p.type, pitchMph: p.mph, err, dist, dx, dy };

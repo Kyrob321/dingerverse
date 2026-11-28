@@ -18,10 +18,41 @@ const BILLBOARDS = ['EAT AT JOE’S', 'DINGER COLA', 'MOONSHOT INC', 'BIG BAT EN
 
 // Where and how fast the ride begins for a homer that crossed the fence with this launch. The batting view
 // flies the ball into exactly this state, so the hand-off from the stadium to the ride has no jump.
+// Every homer leaves the park high: over the stands and the scoreboard (top ≈ 45 m), never into the crowd.
+export const HOMER_MIN_Y = 55;
 export function rideStartState(launch, crewId) {
   const speedMul = crewId === 'gator' ? 1.15 : 1;
-  const y = Math.min(70, Math.max(6, launch.y + 4));
+  const y = Math.min(70, Math.max(HOMER_MIN_Y, launch.y + 4));
   return { y, v: Math.max(32, launch.vh * 1.35) * speedMul, vy: y >= 70 ? 0 : Math.max(3.5, launch.vy * 0.6) };
+}
+// Shape-true hitboxes for library models. A top-down height grid, measured once per model by casting rays straight
+// down through its real geometry (outline shells excluded), in the model's own unit-scale space. The ball only
+// BONKs where the rock or building actually is: not in the gaps of a rock cluster or the air beside a tapered spire.
+const HGRID = 20, hmCache = new Map(), _ray = new THREE.Raycaster(), _down = new THREE.Vector3(0, -1, 0), _ro = new THREE.Vector3();
+export function heightGrid(lib, key) {
+  const id = lib + '/' + key; if (hmCache.has(id)) return hmCache.get(id);
+  const o = A.get(lib, key, { scale: 1, outline: 0 }); o.updateMatrixWorld(true);
+  const meshes = []; o.traverse(m => { if (m.isMesh) meshes.push(m); });
+  const box = new THREE.Box3(); meshes.forEach(m => box.expandByObject(m));
+  const g = { x0: box.min.x, z0: box.min.z, dx: (box.max.x - box.min.x) / HGRID, dz: (box.max.z - box.min.z) / HGRID, top: box.max.y, h: new Float32Array(HGRID * HGRID) };
+  for (let i = 0; i < HGRID; i++) for (let j = 0; j < HGRID; j++) {
+    _ro.set(g.x0 + (i + 0.5) * g.dx, box.max.y + 1, g.z0 + (j + 0.5) * g.dz);
+    _ray.set(_ro, _down);
+    const hit = _ray.intersectObjects(meshes, false)[0];
+    g.h[i * HGRID + j] = hit ? hit.point.y : -1e9;
+  }
+  hmCache.set(id, g); return g;
+}
+// does a ball (world centre p, radius br) touch a model placed at (x, 0, z) with uniform scale s? It must overlap the
+// surface by a little (fair to the player): about 40% of its radius.
+function gridHit(g, x, z, s, p, br) {
+  const u = (p.x - x) / s, w = (p.z - z) / s, y = p.y / s, r = br / s;
+  if (y - r > g.top) return false;
+  const reach = r * 0.6, sink = y - r * 0.6;
+  const i0 = Math.max(0, Math.floor((u - reach - g.x0) / g.dx)), i1 = Math.min(HGRID - 1, Math.floor((u + reach - g.x0) / g.dx));
+  const j0 = Math.max(0, Math.floor((w - reach - g.z0) / g.dz)), j1 = Math.min(HGRID - 1, Math.floor((w + reach - g.z0) / g.dz));
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) if (g.h[i * HGRID + j] > sink) return true;
+  return false;
 }
 export const rideFov = aspect => aspect < 1 ? 78 : 64;
 // ride camera offset behind the ball (in the ball's frame: x right, y up, z back)
@@ -173,12 +204,15 @@ export class Ride {
   smashable(grp, mesh, r, i, pts, col) { return this.add(grp, mesh, 'smash', r, i, { pts, col }); }
   solid(grp, mesh, box, i) { return this.add(grp, mesh, 'solid', 0, i, { box }); }
 
-  // library model as a solid (axis-aligned box from its measured size)
+  // library model as a solid: a box around its real footprint for the quick check, then its height grid decides
   modelSolid(grp, i, lib, key, opts, x, z) {
     const o = A.get(lib, key, opts);
-    const [w, h, d] = o.userData.size;
+    const g = heightGrid(lib, key), s = o.userData.size[1] / A.size(lib, key)[1];
     o.position.set(x, 0, z); grp.add(o);
-    return this.solid(grp, o, new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x, h / 2, z), new THREE.Vector3(w * 0.9, h, d * 0.9)), i);
+    const box = new THREE.Box3(new THREE.Vector3(x + g.x0 * s, 0, z + g.z0 * s), new THREE.Vector3(x + (g.x0 + g.dx * HGRID) * s, g.top * s, z + (g.z0 + g.dz * HGRID) * s));
+    const obj = this.solid(grp, o, box, i);
+    obj.hit = (p, br) => gridHit(g, x, z, s, p, br);
+    return obj;
   }
   modelSmash(grp, i, lib, key, opts, pos, pts, col, r) {
     const o = A.get(lib, key, opts);
@@ -276,7 +310,8 @@ export class Ride {
     if (R() < 0.55) {
       const h = 18 + R() * 18, x = (R() - 0.5) * 30, z = z0 - R() * CHUNK;
       const v = part(new THREE.ConeGeometry(h * 0.9, h, 10), '#3a1d16', 0.4); v.position.set(x, h / 2, z); grp.add(v);
-      this.solid(grp, v, new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x, h * 0.35, z), new THREE.Vector3(h * 0.9, h * 0.7, h * 0.9)), i);
+      const cone = this.solid(grp, v, new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x, h / 2, z), new THREE.Vector3(h * 1.8, h, h * 1.8)), i);
+      cone.hit = (p, br) => p.y - br * 0.6 < h && Math.hypot(p.x - x, p.z - z) < h * 0.9 * (1 - Math.max(0, p.y - br * 0.6) / h) + br * 0.4;
       const plume = new THREE.Mesh(new THREE.CylinderGeometry(4, 2, 40, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xff6a00, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
       plume.position.set(x, h + 20, z); grp.add(plume);
       this.add(grp, plume, 'updraft', 5, i, { top: h + 40, bottom: h });
@@ -424,7 +459,7 @@ export class Ride {
       if (o.kind === 'coin' && m.magnet) { const d = op.distanceTo(p); if (d < 16) op.lerp(p, dt * 6); }
       if (o.kind === 'ring' && m.magnet) { const d = op.distanceTo(p); if (d < 20) { op.x += (p.x - op.x) * dt * 1.5; op.y += (p.y - op.y) * dt * 1.5; } }
       if (o.kind === 'solid') {
-        if (o.box.distanceToPoint(p) < br) {
+        if (o.box.distanceToPoint(p) < br && (!o.hit || o.hit(p, br))) {
           if (m.wrecking) { this.smash(o, 150, '#888888'); continue; }
           if (m.rubber || o.bouncy) {
             if ((o.cool || 0) > this.t) continue; // one BOING per building
