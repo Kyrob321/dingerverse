@@ -400,8 +400,8 @@ export class Batting {
       this.batter.updateMatrixWorld(true);
       bfx.tip.getWorldPosition(this._tip); bfx.mid.getWorldPosition(this._mid);
       this.ribbon.push(this._mid, this._tip);
-      if (bfx.trail) this.trails.emit(bfx.trail, this._tip, 0.2);
-    }
+      if (bfx.trail) this.trails.emit(bfx.trail, this._tip, 0.3, 'bat');
+    } else if (this.trails?.last) this.trails.last.bat = null; // next swing starts a fresh streak
     this.ribbon.update(dt);
     
 

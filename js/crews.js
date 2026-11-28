@@ -1,7 +1,7 @@
 // Locker-room crew previews: the crew's slugger on a diamond-plate turntable (ambientCG, CC0), taking practice
 // swings with the equipped bat inside their aura. Shares the ball preview's renderer.
 import * as THREE from 'three';
-import { previewer, Trails, tex, glowTex, ballsReady } from './balls.js';
+import { previewer, Trails, PREVIEW_BOOST, tex, glowTex, ballsReady } from './balls.js';
 import { SwingRibbon } from './bats.js';
 import { buildBatter, setBatterPose, setHeroPose, snapPose, blendPose } from './blocky.js';
 import { CREW_SPRITES } from './gear.js';
@@ -31,7 +31,7 @@ function stage() {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.99, 0.035, 8, 48), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
   ring.rotation.x = Math.PI / 2; ring.position.y = 0.005; table.add(ring);
   const spin = new THREE.Group(); table.add(spin);
-  CV = { scene, cam, glow, ring, table, disc, spin, trails: new Trails(scene), ribbon: null, batter: null, key: null, crew: null };
+  CV = { scene, cam, glow, ring, table, disc, spin, trails: new Trails(scene, PREVIEW_BOOST), ribbon: null, batter: null, key: null, crew: null };
   return CV;
 }
 function setCrew(crew, batId) {
@@ -110,10 +110,10 @@ export function mountCrewPreview(el, crew, batId) {
     const g = C.batter.userData.gear; g?.tick?.(t);
     C.scene.updateMatrixWorld(true);
     const bfx = C.batter.userData.bat.fx;
-    if (swinging) { bfx.tip.getWorldPosition(tip); bfx.mid.getWorldPosition(mid); C.ribbon.push(mid, tip); if (bfx.trail) C.trails.emit(bfx.trail, tip, 0.35); }
+    if (swinging) { bfx.tip.getWorldPosition(tip); bfx.mid.getWorldPosition(mid); C.ribbon.push(mid, tip); if (bfx.trail) C.trails.emit(bfx.trail, tip, 0.35, 'bat'); } else C.trails.last.bat = null;
     bfx.tick?.(dt);
     C.ribbon.update(dt);
-    if (g?.aura) { at.set((Math.random() - 0.5) * 1.0, 0.1 + Math.random() * 1.9, (Math.random() - 0.5) * 0.6); C.trails.emit(g.aura, at, 0.85); }
+    if (g?.aura) { at.set((Math.random() - 0.5) * 1.0, 0.1 + Math.random() * 1.9, (Math.random() - 0.5) * 0.6); C.trails.emit(g.aura, at, 0.85, null); }
     C.trails.update(dt, C.cam, P.renderer.domElement.height);
     P.renderer.render(C.scene, C.cam);
     P.raf = requestAnimationFrame(loop);

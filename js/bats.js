@@ -1,7 +1,7 @@
 // Locker-room bats: a lathe-turned bat with its own material per bat (ambientCG wood, drawn shine maps),
 // a glowing swing ribbon and a sprite trail off the barrel. Reuses the ball module's textures, trails and preview renderer.
 import * as THREE from 'three';
-import { tex, glossCap, chromeCap, goldCap, iceCap, glowTex, Trails, previewer, ballsReady } from './balls.js';
+import { tex, glossCap, chromeCap, goldCap, iceCap, glowTex, Trails, PREVIEW_BOOST, previewer, ballsReady } from './balls.js';
 
 // radius, height (metres) from knob to end cap
 const PROFILE = [[0, 0], [0.037, 0], [0.039, 0.018], [0.024, 0.034], [0.021, 0.12], [0.021, 0.3], [0.025, 0.43], [0.033, 0.55], [0.041, 0.66], [0.046, 0.78], [0.047, 0.88], [0.044, 0.925], [0.03, 0.948], [0, 0.952]];
@@ -98,8 +98,9 @@ export function makeBat(kind) {
 const RVS = `attribute float a; varying float vA; void main(){ vA=a; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
 const RFS = `uniform vec3 col; varying float vA; void main(){ gl_FragColor=vec4(col, vA); }`;
 export class SwingRibbon {
-  constructor(scene, color = '#ffffff', alpha = 0.6, n = 16) {
-    this.n = n; this.alpha = alpha; this.life = 0.22; this.samples = [];
+  constructor(scene, color = '#ffffff', alpha = 0.6, n = 26) {
+    // brighter and longer-lived than it started: the swing should leave a bold arc
+    this.n = Math.max(n, 26); this.alpha = Math.min(1, alpha * 1.4); this.life = 0.34; this.samples = [];
     this.pos = new Float32Array(n * 2 * 3); this.a = new Float32Array(n * 2);
     const g = this.geo = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
@@ -118,7 +119,7 @@ export class SwingRibbon {
     S.forEach((s, i) => {
       s.a.toArray(this.pos, i * 6); s.b.toArray(this.pos, i * 6 + 3);
       const k = Math.max(0, 1 - s.age / this.life) * this.alpha;
-      this.a[i * 2] = k * 0.15; this.a[i * 2 + 1] = k;
+      this.a[i * 2] = k * 0.3; this.a[i * 2 + 1] = k;
     });
     this.geo.attributes.position.needsUpdate = true; this.geo.attributes.a.needsUpdate = true;
     this.geo.setDrawRange(0, S.length > 1 ? (S.length - 1) * 6 : 0);
@@ -136,7 +137,7 @@ function batStage() {
   scene.add(new THREE.HemisphereLight(0xffffff, 0x554466, 1.5));
   const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(-2, 3, 3); scene.add(sun);
   const pivot = new THREE.Group(); scene.add(pivot);
-  BV = { scene, cam, pivot, trails: new Trails(scene), ribbon: null, bat: null, kind: null };
+  BV = { scene, cam, pivot, trails: new Trails(scene, PREVIEW_BOOST), ribbon: null, bat: null, kind: null };
   return BV;
 }
 function setBat(kind) {

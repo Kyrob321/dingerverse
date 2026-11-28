@@ -166,8 +166,8 @@ void main(){ vec2 p=gl_PointCoord-.5; float c=cos(vR), s=sin(vR); p=vec2(c*p.x-s
   if(p.x<0.||p.x>1.||p.y<0.||p.y>1.) discard; float a=texture2D(map,p).r*vA; if(a<.01) discard; gl_FragColor=vec4(vC,a); }`;
 
 class SpriteFx {
-  constructor(scene, name, additive, max = 240) {
-    this.max = max; this.i = 0;
+  constructor(scene, name, additive, max = 240, owner = null) {
+    this.max = max; this.i = 0; this.owner = owner;
     this.pos = new Float32Array(max * 3); this.col = new Float32Array(max * 3);
     this.size = new Float32Array(max); this.alpha = new Float32Array(max); this.rot = new Float32Array(max);
     this.vel = new Float32Array(max * 3); this.life = new Float32Array(max); this.life0 = new Float32Array(max);
@@ -192,8 +192,9 @@ class SpriteFx {
     this.pos[i * 3] = p.x + (Math.random() - .5) * (o.jit || 0); this.pos[i * 3 + 1] = p.y + (Math.random() - .5) * (o.jit || 0); this.pos[i * 3 + 2] = p.z;
     this.vel[i * 3] = (Math.random() - .5) * sp; this.vel[i * 3 + 1] = (Math.random() - .5) * sp + (o.rise || 0); this.vel[i * 3 + 2] = (Math.random() - .5) * sp;
     this.col[i * 3] = c.r; this.col[i * 3 + 1] = c.g; this.col[i * 3 + 2] = c.b;
-    this.s0[i] = this.size[i] = o.size * (0.8 + Math.random() * 0.4);
-    this.life[i] = this.life0[i] = o.life * (0.8 + Math.random() * 0.4);
+    const B = this.owner?.boost;
+    this.s0[i] = this.size[i] = o.size * (B ? B.size : 1) * (0.8 + Math.random() * 0.4);
+    this.life[i] = this.life0[i] = o.life * (B ? B.life : 1) * (0.8 + Math.random() * 0.4);
     this.a0[i] = this.alpha[i] = o.alpha ?? 1; this.rot[i] = Math.random() * 6.28;
     this.grow[i] = o.grow ?? 1; this.spin[i] = (Math.random() - .5) * 2 * (o.spin || 0); this.grav[i] = o.grav || 0; this.tw[i] = o.twinkle ? 1 : 0;
   }
@@ -254,18 +255,40 @@ const RECIPES = {
 // other modules (crew auras) can add their own recipes
 export const addRecipes = o => Object.assign(RECIPES, o);
 
+// Upgraded ball/bat trails are drawn bigger, last longer, and fill in the gap since the last frame,
+// so a fast ball leaves one solid streak instead of a dotted line. (Crew auras added later keep their own look.)
+const BOOSTED = new Set(Object.keys(RECIPES).filter(k => k !== 'ball'));
+export const TRAIL_BOOST = { size: 1.5, life: 1.7, step: 0.35, maxFill: 6 };
+// locker previews: the item barely moves there, so a lighter boost keeps it from hiding inside its own trail
+export const PREVIEW_BOOST = { size: 1.15, life: 1.2, step: 0.35, maxFill: 3 };
+
 export class Trails {
-  constructor(scene) { this.scene = scene; this.sys = {}; }
-  get(name, additive) { const k = name + (additive ? '+' : ''); return this.sys[k] || (this.sys[k] = new SpriteFx(this.scene, name, additive)); }
-  emit(kind, p, s = 1) { (RECIPES[kind] || RECIPES.ball)(this, p, s); }
+  constructor(scene, boost = TRAIL_BOOST) { this.scene = scene; this.sys = {}; this.boost = null; this.cfg = boost; this.last = {}; }
+  get(name, additive) { const k = name + (additive ? '+' : ''); return this.sys[k] || (this.sys[k] = new SpriteFx(this.scene, name, additive, 700, this)); }
+  // key: one per emitter (ball vs bat tip), so gap filling never joins two different emitters
+  emit(kind, p, s = 1, key = kind) {
+    const f = RECIPES[kind] || RECIPES.ball;
+    if (!BOOSTED.has(kind)) { f(this, p, s); return; }
+    const C = this.boost = this.cfg;
+    // fill in between last frame's spot and this one (skipped after a jump, e.g. a new pitch)
+    const L = key == null ? null : this.last[key], d = L ? L.distanceTo(p) : 0, step = C.step * s * 2;
+    if (L && d > step && d < 40 * s) {
+      const n = Math.min(C.maxFill, Math.floor(d / step));
+      for (let k = 1; k <= n; k++) f(this, _v.lerpVectors(L, p, k / (n + 1)), s);
+    }
+    f(this, p, s);
+    this.boost = null;
+    if (key != null) (this.last[key] ||= new THREE.Vector3()).copy(p);
+  }
   // camera + drawing-buffer height turn sprite sizes into world units
   update(dt, camera, heightPx) {
     const scale = heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
     for (const k in this.sys) this.sys[k].update(dt, scale);
   }
-  clear() { for (const k in this.sys) this.sys[k].clear(); }
-  dispose() { for (const k in this.sys) this.sys[k].dispose(); this.sys = {}; }
+  clear() { for (const k in this.sys) this.sys[k].clear(); this.last = {}; }
+  dispose() { for (const k in this.sys) this.sys[k].dispose(); this.sys = {}; this.last = {}; }
 }
+const _v = new THREE.Vector3();
 
 // ---- locker preview: one small renderer, reused ----
 let PV = null;
@@ -278,7 +301,7 @@ export function previewer() {
   const cam = new THREE.PerspectiveCamera(35, 1, 0.1, 50); cam.position.set(0, 0.25, 4.4); cam.lookAt(0, 0, 0);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x554466, 1.5));
   const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(-2, 3, 3); scene.add(sun);
-  PV = { renderer, scene, cam, trails: new Trails(scene), ball: null, kind: null, raf: 0,
+  PV = { renderer, scene, cam, trails: new Trails(scene, PREVIEW_BOOST), ball: null, kind: null, raf: 0,
     // the canvas is shared by the ball, bat and crew previews; each sets its own size
     size(w, h) { const c = renderer.domElement; if (c.width !== Math.round(w * renderer.getPixelRatio()) || c.height !== Math.round(h * renderer.getPixelRatio())) renderer.setSize(w, h, false); } };
   return PV;
