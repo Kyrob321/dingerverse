@@ -737,7 +737,10 @@ class Game {
       // RIDE!
       this.mode = 'ride';
       this.flash('#ffffff', true); // light flash: the camera already matches, this just covers the scene swap
-      this.ride.start(res.launch, { planet: this.planet(), crew: r.crew, ball: r.ball, mods: () => this.mods(), onDone: (rr) => this.afterRide(rr) });
+      // the ride is always the planet of the ballpark you're batting in
+      const rp = this.stadium?.planet || this.planet();
+      if (rp !== this.planet()) console.warn('ride planet', rp.id, 'differs from run planet', this.planet().id);
+      this.ride.start(res.launch, { planet: rp, crew: r.crew, ball: r.ball, mods: () => this.mods(), onDone: (rr) => this.afterRide(rr) });
       return;
     }
     if (r.mode === 'mini') {
