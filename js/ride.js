@@ -20,6 +20,9 @@ const BILLBOARDS = ['EAT AT JOE’S', 'DINGER COLA', 'MOONSHOT INC', 'BIG BAT EN
 // flies the ball into exactly this state, so the hand-off from the stadium to the ride has no jump.
 // Every homer leaves the park high: over the stands and the scoreboard (top ≈ 45 m), never into the crowd.
 export const HOMER_MIN_Y = 55;
+// ground obstacles grow by this share of the lift: the taller ones reach the ball's path, the rest stay below it
+export const SOLID_LIFT = 0.6;
+export const TURBO_UNLOCK = 0.25; // share of the meter it must refill to after running dry
 export function rideStartState(launch, crewId) {
   const speedMul = crewId === 'gator' ? 1.15 : 1;
   const y = Math.min(70, Math.max(HOMER_MIN_Y, launch.y + 4));
@@ -97,9 +100,11 @@ export class Ride {
     this.turboMax = (1.4 + turboStat * 0.3) * (m.jet ? 1.6 : 1);
     this.turbo = this.turboMax;
     this.turboRefill = cfg.crew.id === 'chrome' ? 0.5 : 0.25;
+    this.turboActive = false; this.turboLock = false; // run it dry and it locks until the meter refills to TURBO_UNLOCK
     this.steer = new THREE.Vector2(); this.keys = {};
     this.turboOn = false;
     this.grav = 9.8 * planet.gravity * (m.moonshoes ? 0.75 : 1) * 0.55;
+    this.glide = this.glidePath(); // before any chunk exists: floating things are placed around this path
     this.objs = []; this.chunks = new Map(); this.rnd = mulberry((Math.random() * 1e9) | 0);
     this.state = 'fly'; this.t = 0; this.endTimer = 0;
     this.wind = 0;
@@ -135,12 +140,39 @@ export class Ride {
     this.g.hud.joy(this.joy, this.steer);
   }
   onUp() { this.joy = null; this.steer.set(0, 0); this.g.hud.joy(null); }
-  setTurbo(on) { this.turboOn = on; if (on && this.turbo > 0.1) sfx.turbo(); }
+  setTurbo(on) { this.turboOn = on; if (on && !this.turboLock && this.turbo > 0.1) sfx.turbo(); }
   key(k, down) {
     this.keys[k] = down;
     if (k === ' ' || k === 'Shift') this.setTurbo(down);
     const K = this.keys;
     this.steer.set((K.ArrowRight || K.d ? 1 : 0) - (K.ArrowLeft || K.a ? 1 : 0), (K.ArrowUp || K.w ? 1 : 0) - (K.ArrowDown || K.s ? 1 : 0));
+  }
+
+  // Hands-off flight (no steering, no turbo, same physics as update): where the ball naturally goes.
+  glidePath() {
+    const pts = [], dt = 1 / 30; let y = this.pos.y, vy = this.vy, v = this.v, d = 0, t = 0;
+    while (t < 30 && y > 0.6 && v > 9) {
+      vy = THREE.MathUtils.clamp(vy - this.grav * dt, -26, 20);
+      if (vy > 0) v -= vy * 0.28 * dt; else v -= vy * 0.16 * dt;
+      v = Math.min(95, v - (1.0 + v * v * 0.0011 + Math.max(0, t - 16) * v * 0.07) * dt);
+      y += vy * dt; if (y > 70) { y = 70; vy = Math.min(0, vy); }
+      d += v * dt; t += dt; pts.push([d, y]);
+    }
+    return pts;
+  }
+  // How far to raise a floating thing at world z. Its usual height band (centred ~16 m, from when rides started
+  // lower) is lifted to sit around the ball's natural path; once the ball glides down below that it is unchanged.
+  lift(z) {
+    const P = this.glide, d = -z;
+    if (!P?.length || d >= P[P.length - 1][0]) return 0;
+    let lo = 0, hi = P.length - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m][0] < d) lo = m; else hi = m; }
+    return Math.max(0, P[hi][1] - 16);
+  }
+  // a floating spot: x across ±xw/2, height lo..lo+span (lifted to the ball's path), anywhere in the chunk
+  spot(xw, lo, span, z0) {
+    const R = this.rnd, x = (R() - 0.5) * xw, z = z0 - R() * CHUNK;
+    return new THREE.Vector3(x, lo + R() * span + this.lift(z), z);
   }
 
   // ---------- world generation ----------
@@ -171,12 +203,12 @@ export class Ride {
     for (let k = 0; k < nr; k++) {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.45, 8, 24), new THREE.MeshToonMaterial({ color: '#ffe600', emissive: '#ff9a00', emissiveIntensity: 0.6 }));
       outline(ring, 0.12);
-      ring.position.set(band(24), 6 + R() * 22, z0 - R() * CHUNK);
+      ring.position.copy(this.spot(24, 6, 22, z0));
       this.add(grp, ring, 'ring', 3.6, i);
     }
     // coins: an arc
     if (i > 0 && R() < 0.8) {
-      const cx = band(26), cy = 5 + R() * 20, cz = z0 - R() * CHUNK * 0.5;
+      const cx = band(26), cz = z0 - R() * CHUNK * 0.5, cy = 5 + R() * 20 + this.lift(cz);
       const geo = new THREE.CylinderGeometry(0.8, 0.8, 0.2, 14); geo.rotateX(Math.PI / 2);
       for (let k = 0; k < 6; k++) {
         const c = new THREE.Mesh(geo, toon('#ffd23d', { emissive: '#ff9a00', ei: 0.35 }));
@@ -227,7 +259,7 @@ export class Ride {
     const keys = ['hot-dog', 'burger-cheese-double', 'pizza', 'soda-can', 'fries', 'corn-dog', 'taco', 'donut-chocolate', 'banana', 'cake-birthday', 'soda'];
     for (let k = 0; k < n; k++) {
       const key = keys[Math.floor(R() * keys.length)];
-      const o = this.modelSmash(grp, i, 'junk', key, { width: 4 + R() * 3 }, new THREE.Vector3((R() - 0.5) * 36, 6 + R() * 24, z0 - R() * CHUNK), 90, '#ffd23d', 3.2);
+      const o = this.modelSmash(grp, i, 'junk', key, { width: 4 + R() * 3 }, this.spot(36, 6, 24, z0), 90, '#ffd23d', 3.2);
       o.spin = 1 + R() * 2;
     }
   }
@@ -243,20 +275,20 @@ export class Ride {
       const x = side === 0 ? (R() - 0.5) * 26 : side * (26 + R() * 22);
       const z = z0 - R() * CHUNK;
       const tall = side !== 0 && R() < 0.6;
-      const o = this.modelSolid(grp, i, 'city', tall ? sky[Math.floor(R() * 5)] : mid[Math.floor(R() * 9)], { height: tall ? 45 + R() * 45 : 16 + R() * 18, tint: tints[(k + i) % tints.length] }, x, z);
+      const o = this.modelSolid(grp, i, 'city', tall ? sky[Math.floor(R() * 5)] : mid[Math.floor(R() * 9)], { height: tall ? 45 + R() * 45 : 16 + R() * 18 + this.lift(z) * SOLID_LIFT, tint: tints[(k + i) % tints.length] }, x, z);
       // glass panes on the face toward the lane
       if (side !== 0) {
         const [w, h] = o.mesh.userData.size;
         for (let q = 0; q < 2 + junk; q++) {
           const pane = new THREE.Mesh(new THREE.BoxGeometry(0.3, 5, 6), new THREE.MeshToonMaterial({ color: '#7ee7ff', transparent: true, opacity: 0.75, emissive: '#3fd0ff', emissiveIntensity: 0.3 }));
           outline(pane, 0.1);
-          pane.position.set(x - side * (w / 2 + 0.8), 6 + R() * Math.min(h - 8, 30), z + (R() - 0.5) * w);
+          pane.position.set(x - side * (w / 2 + 0.8), Math.min(h - 3, 6 + R() * Math.min(h - 8, 30) + this.lift(z)), z + (R() - 0.5) * w);
           this.smashable(grp, pane, 3.2, i, 60, '#7ee7ff');
         }
       }
     }
     if (R() < 0.45) {
-      const y = 10 + R() * 20, z = z0 - R() * CHUNK;
+      const z = z0 - R() * CHUNK, y = 10 + R() * 20 + this.lift(z);
       for (let s = -3; s <= 3; s++) {
         const pane = new THREE.Mesh(new THREE.BoxGeometry(5.6, 4, 0.4), new THREE.MeshToonMaterial({ color: '#7ee7ff', transparent: true, opacity: 0.7, emissive: '#3fd0ff', emissiveIntensity: 0.3 }));
         outline(pane, 0.1); pane.position.set(s * 6, y, z);
@@ -267,13 +299,13 @@ export class Ride {
       const tex = labelTex(pick(BILLBOARDS), pick(['#ffe600', '#ff5a1f', '#1f6bff', '#25c26e']), '#0e0b16');
       const bb = new THREE.Mesh(new THREE.BoxGeometry(12, 6, 0.5), [toon('#222'), toon('#222'), toon('#222'), toon('#222'), new THREE.MeshBasicMaterial({ map: tex }), toon('#222')]);
       outline(bb, 0.15);
-      bb.position.set((R() - 0.5) * 34, 8 + R() * 22, z0 - R() * CHUNK);
+      bb.position.copy(this.spot(34, 8, 22, z0));
       this.smashable(grp, bb, 5, i, 120, '#ffe600');
     }
     if (R() < 0.2) {
       const bl = part(new THREE.SphereGeometry(5, 18, 12), '#ff5a1f', 0.3);
       bl.scale.set(1, 1, 2.6);
-      bl.position.set((R() - 0.5) * 40, 34 + R() * 10, z0 - R() * CHUNK);
+      bl.position.copy(this.spot(40, 34, 10, z0));
       this.smashable(grp, bl, 7, i, 300, '#ff5a1f').pop = true;
     }
     if (R() < 0.35 * junk) this.genJunk(grp, i, z0, Math.round(1 + R() * 2 * junk));
@@ -287,20 +319,20 @@ export class Ride {
       c.position.set((R() - 0.5) * 120, -1, z0 - R() * CHUNK); c.rotation.y = R() * 6; grp.add(c);
     }
     for (let k = 0; k < Math.round(1 + junk * R() * 2); k++) {
-      const o = this.modelSmash(grp, i, 'moon', R() < 0.5 ? 'satelliteDish' : 'satelliteDishLarge', { height: 5 }, new THREE.Vector3((R() - 0.5) * 40, 6 + R() * 30, z0 - R() * CHUNK), 90, '#e8ecf5', 3.8);
+      const o = this.modelSmash(grp, i, 'moon', R() < 0.5 ? 'satelliteDish' : 'satelliteDishLarge', { height: 5 }, this.spot(40, 6, 30, z0), 90, '#e8ecf5', 3.8);
       o.spin = 1;
     }
     if (R() < 0.45 * junk) {
       const craft = ['spaceCraft1', 'spaceCraft2', 'spaceCraft3', 'spaceCraft4', 'spaceCraft5', 'spaceCraft6'][Math.floor(R() * 6)];
-      const o = this.modelSmash(grp, i, 'moon', craft, { width: 9, emissive: '#3fd0ff' }, new THREE.Vector3((R() - 0.5) * 30, 12 + R() * 25, z0 - R() * CHUNK), 250, '#9de05a', 5);
+      const o = this.modelSmash(grp, i, 'moon', craft, { width: 9, emissive: '#3fd0ff' }, this.spot(30, 12, 25, z0), 250, '#9de05a', 5);
       o.hover = R() * 6;
     }
     if (R() < 0.25) {
       const who = R() < 0.5 ? 'astronaut' : 'alien';
-      const o = this.modelSmash(grp, i, 'moon', who, { height: 4 }, new THREE.Vector3((R() - 0.5) * 30, 8 + R() * 20, z0 - R() * CHUNK), 150, '#ffffff', 2.6);
+      const o = this.modelSmash(grp, i, 'moon', who, { height: 4 }, this.spot(30, 8, 20, z0), 150, '#ffffff', 2.6);
       o.spin = 0.8;
     }
-    if (R() < 0.6) this.modelSolid(grp, i, 'moon', R() < 0.5 ? 'rocksTall' : 'rocksTallOre', { height: 18 + R() * 30, tint: '#a9b2ff' }, (R() - 0.5) * 50, z0 - R() * CHUNK);
+    if (R() < 0.6) { const z = z0 - R() * CHUNK; this.modelSolid(grp, i, 'moon', R() < 0.5 ? 'rocksTall' : 'rocksTallOre', { height: 18 + R() * 30 + this.lift(z) * SOLID_LIFT, tint: '#a9b2ff' }, (R() - 0.5) * 50, z); }
     if (R() < 0.3) this.modelSolid(grp, i, 'moon', 'station', { height: 14 + R() * 8 }, (R() < 0.5 ? -1 : 1) * (30 + R() * 20), z0 - R() * CHUNK);
   }
 
@@ -308,7 +340,7 @@ export class Ride {
     const R = this.rnd;
     if (i < 1) return;
     if (R() < 0.55) {
-      const h = 18 + R() * 18, x = (R() - 0.5) * 30, z = z0 - R() * CHUNK;
+      const x = (R() - 0.5) * 30, z = z0 - R() * CHUNK, h = 18 + R() * 18 + this.lift(z) * SOLID_LIFT;
       const v = part(new THREE.ConeGeometry(h * 0.9, h, 10), '#3a1d16', 0.4); v.position.set(x, h / 2, z); grp.add(v);
       const cone = this.solid(grp, v, new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x, h / 2, z), new THREE.Vector3(h * 1.8, h, h * 1.8)), i);
       cone.hit = (p, br) => p.y - br * 0.6 < h && Math.hypot(p.x - x, p.z - z) < h * 0.9 * (1 - Math.max(0, p.y - br * 0.6) / h) + br * 0.4;
@@ -319,11 +351,12 @@ export class Ride {
     const spires = ['rock_tallA', 'rock_tallB', 'rock_tallC', 'stone_tallA', 'stone_tallC', 'rock_tallG', 'statue_obelisk'];
     for (let k = 0; k < 2; k++) {
       if (R() < 0.4) continue;
-      this.modelSolid(grp, i, 'lava', spires[Math.floor(R() * spires.length)], { height: 15 + R() * 40, tint: '#4a3038' }, (R() - 0.5) * 60, z0 - R() * CHUNK);
+      const z = z0 - R() * CHUNK;
+      this.modelSolid(grp, i, 'lava', spires[Math.floor(R() * spires.length)], { height: 15 + R() * 40 + this.lift(z) * SOLID_LIFT, tint: '#4a3038' }, (R() - 0.5) * 60, z);
     }
     const rocks = ['rock_largeA', 'rock_largeB', 'rock_largeC', 'rock_largeD'];
     for (let k = 0; k < Math.round(1 + junk * 2 * R()); k++) {
-      const o = this.modelSmash(grp, i, 'lava', rocks[Math.floor(R() * 4)], { width: 4, tint: '#ffb070', emissive: '#ff3d00' }, new THREE.Vector3((R() - 0.5) * 36, 6 + R() * 28, z0 - R() * CHUNK), 70, '#ff9a00', 2.6);
+      const o = this.modelSmash(grp, i, 'lava', rocks[Math.floor(R() * 4)], { width: 4, tint: '#ffb070', emissive: '#ff3d00' }, this.spot(36, 6, 28, z0), 70, '#ff9a00', 2.6);
       o.spin = 2;
     }
     if (R() < 0.2 * junk) this.genJunk(grp, i, z0, 2);
@@ -336,16 +369,17 @@ export class Ride {
     for (let k = 0; k < 2; k++) {
       if (R() < 0.35) continue;
       const [key, h] = towers[Math.floor(R() * towers.length)];
-      this.modelSolid(grp, i, 'ice', key, { height: h * (0.8 + R() * 0.6) }, (R() - 0.5) * 70, z0 - R() * CHUNK).bouncy = true;
+      const z = z0 - R() * CHUNK;
+      this.modelSolid(grp, i, 'ice', key, { height: h * (0.8 + R() * 0.6) + this.lift(z) * SOLID_LIFT }, (R() - 0.5) * 70, z).bouncy = true;
     }
     const smash = [['snowman-hat', 6, 70], ['snowman', 5, 60], ['gingerbread-man', 5, 80], ['present-a-cube', 3, 60], ['present-b-round', 3, 60], ['nutcracker', 6, 90], ['candy-cane-red', 5, 50], ['reindeer', 5, 120]];
     for (let k = 0; k < Math.round(1 + junk * 2 * R()); k++) {
       const [key, h, pts] = smash[Math.floor(R() * smash.length)];
-      const o = this.modelSmash(grp, i, 'ice', key, { height: h }, new THREE.Vector3((R() - 0.5) * 40, 4 + R() * 26, z0 - R() * CHUNK), pts, '#ffffff', 3);
+      const o = this.modelSmash(grp, i, 'ice', key, { height: h }, this.spot(40, 4, 26, z0), pts, '#ffffff', 3);
       o.hover = R() * 6;
     }
     if (R() < 0.5) for (let k = 0; k < 3; k++) {
-      const o = this.modelSmash(grp, i, 'ice', 'snowflake-a', { width: 3, emissive: '#bdf0ff' }, new THREE.Vector3((R() - 0.5) * 30, 8 + R() * 20, z0 - R() * CHUNK), 40, '#bdf0ff', 2);
+      const o = this.modelSmash(grp, i, 'ice', 'snowflake-a', { width: 3, emissive: '#bdf0ff' }, this.spot(30, 8, 20, z0), 40, '#bdf0ff', 2);
       o.spin = 2;
     }
   }
@@ -354,7 +388,7 @@ export class Ride {
     const R = this.rnd;
     if (i < 1) return;
     for (let k = 0; k < Math.round(2 + junk * 2 * R()); k++) {
-      const o = this.modelSmash(grp, i, 'moon', R() < 0.6 ? 'meteorFull' : 'meteorHalf', { width: 3 + R() * 3, tint: R() < 0.3 ? '#00e0c6' : '#8a94b0' }, new THREE.Vector3((R() - 0.5) * 44, 6 + R() * 30, z0 - R() * CHUNK), 60, '#00e0c6', 2.8);
+      const o = this.modelSmash(grp, i, 'moon', R() < 0.6 ? 'meteorFull' : 'meteorHalf', { width: 3 + R() * 3, tint: R() < 0.3 ? '#00e0c6' : '#8a94b0' }, this.spot(44, 6, 30, z0), 60, '#00e0c6', 2.8);
       o.spin = 1.5;
     }
     if (R() < 0.45) {
@@ -362,7 +396,7 @@ export class Ride {
       const core = new THREE.Mesh(new THREE.SphereGeometry(2.5, 16, 12), new THREE.MeshBasicMaterial({ color: 0x000000 }));
       const halo = new THREE.Mesh(new THREE.TorusGeometry(5, 0.4, 6, 30), new THREE.MeshBasicMaterial({ color: 0xff3df0 }));
       well.add(core, halo);
-      well.position.set((R() - 0.5) * 40, 8 + R() * 22, z0 - R() * CHUNK);
+      well.position.copy(this.spot(40, 8, 22, z0));
       this.add(grp, well, 'well', 22, i, { spin: 2 });
     }
     if (R() < 0.22) {
@@ -370,7 +404,7 @@ export class Ride {
       outline(wh, 0.2);
       const disk = new THREE.Mesh(new THREE.CircleGeometry(5.4, 30), new THREE.MeshBasicMaterial({ color: 0xff3df0, transparent: true, opacity: 0.5 }));
       wh.add(disk);
-      wh.position.set((R() - 0.5) * 24, 10 + R() * 16, z0 - R() * CHUNK);
+      wh.position.copy(this.spot(24, 10, 16, z0));
       this.add(grp, wh, 'worm', 6, i);
     }
     if (R() < 0.3 * junk) this.genJunk(grp, i, z0, 2);
@@ -381,11 +415,17 @@ export class Ride {
     if (!this.scene || this.state === 'off') return;
     this.t += dt;
     const p = this.pos;
+    this.turboActive = false;
     if (this.state === 'fly') {
       // turbo (fades out 12–18 s into a ride and stops refilling at 16 s, so every ride ends)
-      const turbo = this.turboOn && this.turbo > 0;
-      if (turbo) { this.turbo = Math.max(0, this.turbo - dt); this.v += 40 * Math.max(0, 1 - Math.max(0, this.t - 12) / 6) * dt; this.usedTurbo = true; }
-      else if (this.t < 16) this.turbo = Math.min(this.turboMax, this.turbo + dt * this.turboRefill);
+      // run the meter dry and turbo locks out (holding the button does nothing) until it refills to 25%
+      const turbo = this.turboOn && this.turbo > 0 && !this.turboLock;
+      if (turbo) {
+        this.turbo = Math.max(0, this.turbo - dt); this.v += 40 * Math.max(0, 1 - Math.max(0, this.t - 12) / 6) * dt; this.usedTurbo = true;
+        if (this.turbo <= 0) this.turboLock = true;
+      } else if (this.t < 16) this.turbo = Math.min(this.turboMax, this.turbo + dt * this.turboRefill);
+      if (this.turboLock && this.turbo >= this.turboMax * TURBO_UNLOCK) this.turboLock = false;
+      this.turboActive = turbo;
       // glider-ish physics: climbing costs speed, diving gains
       const sy = this.steer.y, sx = this.steer.x;
       const lift = sy > 0 ? Math.min(1, Math.max(0, (this.v - 10) / 26)) : 1; // pulling up needs airspeed, like a glider
@@ -444,7 +484,7 @@ export class Ride {
     cam.position.copy(this.camPos).add(this.g.shake.update(rdt));
     cam.lookAt(p.x, p.y + 0.8, p.z - 12);
     cam.rotation.z += -this.vx * 0.006;
-    const fovWant = (cam.aspect < 1 ? 74 : 62) + Math.min(22, this.v * 0.18) + (this.turboOn && this.turbo > 0 ? 8 : 0);
+    const fovWant = (cam.aspect < 1 ? 74 : 62) + Math.min(22, this.v * 0.18) + (this.turboActive ? 8 : 0);
     cam.fov = THREE.MathUtils.lerp(cam.fov, fovWant, dt * 3); cam.updateProjectionMatrix();
     this.g.hud.rideTick(this);
   }

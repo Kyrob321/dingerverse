@@ -91,8 +91,9 @@ export class Hud {
     $('rCoins').textContent = r.coins + ' ¢';
     $('rSpeed').style.height = Math.min(100, r.v / 90 * 100) + '%';
     const t = $('turboBtn');
-    t.classList.toggle('on', r.turboOn && r.turbo > 0);
-    t.classList.toggle('empty', r.turbo < 0.1);
+    t.classList.toggle('on', !!r.turboActive);
+    t.classList.toggle('empty', r.turboLock || r.turbo < 0.1);
+    if (t._lock !== r.turboLock) { t._lock = r.turboLock; t.classList.toggle('locked', r.turboLock); t.firstElementChild.textContent = r.turboLock ? 'CHARGING' : 'TURBO'; }
     $('turboRing').style.strokeDashoffset = 100 - (r.turbo / r.turboMax) * 100;
   }
   rideFinal(total) { const d = document.querySelector('.rdist'); d.classList.add('final'); $('rFt').textContent = total.toLocaleString(); }

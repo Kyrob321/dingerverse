@@ -83,6 +83,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .turbo { pointer-events: auto; position: absolute; right: 16px; bottom: calc(var(--sab) + 50px); width: 104px; height: 104px; border-radius: 50%; background: var(--hot); border: 5px solid var(--ink); box-shadow: 0 6px 0 var(--ink); font: 17px var(--slam); color: var(--paper); text-shadow: 2px 2px 0 var(--ink); touch-action: none; }
 .turbo.on { transform: translateY(4px) scale(.96); box-shadow: 0 2px 0 var(--ink); background: var(--sun); color: var(--ink); text-shadow: none; }
 .turbo.empty { filter: grayscale(.8) brightness(.7); }
+.turbo.locked span { font-size: 12px; }
 .turbo svg { position: absolute; inset: -9px; width: calc(100% + 18px); height: calc(100% + 18px); transform: rotate(-90deg); pointer-events: none; }
 .turbo circle { fill: none; stroke: var(--sun); stroke-width: 7; stroke-dasharray: 100 100; stroke-linecap: round; }
 .joy { position: fixed; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 3px dashed rgba(255,255,255,.55); pointer-events: none; z-index: 6; }
