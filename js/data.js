@@ -5,6 +5,8 @@ export const TITLE = 'DINGERVERSE';
 
 // ---------- PLANETS ----------
 // gravity: multiplier on 9.8 m/s². fence: centre-field distance in feet.
+// target: [round 1, boss] feet. Rises planet by planet (Kyle, round 19). Moon/Brain Freeze rides carry farther,
+// so their targets sit lower against what you can score there than Magma's or the Black Hole's.
 export const PLANETS = [
   {
     id: 'city', name: 'NEON DOWNTOWN', short: 'DOWNTOWN',
@@ -18,7 +20,7 @@ export const PLANETS = [
   {
     id: 'moon', name: 'LUNAR LEAGUE', short: 'THE MOON',
     blurb: 'One-sixth gravity. Hang time for days. Watch for satellites.',
-    gravity: 0.32, fence: 520, outs: 7, target: [10000, 13000],
+    gravity: 0.32, fence: 520, outs: 7, target: [6000, 8000],
     sky: ['#05060f', '#1b2a6b'], fog: '#1b2a6b', ground: '#c9ccd6', dirt: '#8f93a3',
     accent: '#ffe600', stand: '#3a3f55', world: 'moon',
     pitcher: { name: 'COSMO CRATER', skin: 'h', tone: '#9de05a', jersey: '#ffffff', pitches: ['heater', 'change'], speed: 0.95 },
@@ -27,7 +29,7 @@ export const PLANETS = [
   {
     id: 'lava', name: 'MAGMA BOWL', short: 'MAGMA',
     blurb: 'Volcanoes launch your ball sky-high. Do not touch the lava.',
-    gravity: 0.9, fence: 430, outs: 7, target: [5000, 6500],
+    gravity: 0.9, fence: 430, outs: 7, target: [7000, 9500],
     sky: ['#2a0505', '#ff3d00'], fog: '#7a1500', ground: '#3a2a26', dirt: '#ff6a00',
     accent: '#ffe600', stand: '#5a1a10', world: 'lava',
     pitcher: { name: 'MAGMO', skin: 'k', tone: '#ff5a1f', jersey: '#2a1410', pitches: ['heater', 'change'], speed: 1.08 },
@@ -45,7 +47,7 @@ export const PLANETS = [
   {
     id: 'void', name: 'EVENT HORIZON', short: 'BLACK HOLE',
     blurb: 'The final stadium. Gravity wells bend everything. Wormholes!',
-    gravity: 0.6, fence: 470, outs: 7, target: [13000, 17000],
+    gravity: 0.6, fence: 470, outs: 7, target: [12000, 16000],
     sky: ['#000000', '#00e0c6'], fog: '#00303a', ground: '#101418', dirt: '#00e0c6',
     accent: '#ff3df0', stand: '#1a1f28', world: 'void',
     pitcher: { name: 'NULL', skin: 'r', tone: '#222222', jersey: '#00e0c6', pitches: ['heater', 'change'], speed: 1.12 },
