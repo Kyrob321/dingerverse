@@ -116,8 +116,8 @@ export const PERKS = [
   { id: 'fuse', name: 'SHORT FUSE', icon: 'fire', desc: 'Go NUCLEAR after 2 homers in a row instead of 3.' },
   { id: 'twin', name: 'TWIN DINGER', icon: 'two', desc: 'Perfect-swing homers score a ghost twin: +50% distance.' },
   { id: 'jet', name: 'JET ENGINE', icon: 'jet', desc: 'Turbo meter +60%.' },
-  { id: 'extra', name: 'EXTRA LIFE', icon: 'plus', desc: '+2 outs every round.' },
-  { id: 'moonshoes', name: 'MOON SHOES', icon: 'moon', desc: 'Gravity −25% on every planet.' },
+  { id: 'extra', name: 'EXTRA LIFE', icon: 'plus', desc: '+2 outs and +2 swings.' },
+  { id: 'moonshoes', name: 'MOON SHOES', icon: 'moon', desc: 'Gravity −25%.' },
   { id: 'gold', name: 'GOLD GLOVE', icon: 'coin', desc: '+50% coins.' },
   { id: 'cards', name: 'CARD SHARK', icon: 'card', desc: 'Challenge cards are worth +50%.' },
 ];

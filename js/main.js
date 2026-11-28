@@ -546,7 +546,7 @@ class Game {
   // ---------- RUN / ROUND FLOW ----------
   newRun(mode, crew, planetIdx = 0) {
     this.run = {
-      mode, crew, planetIdx, boss: false, perks: new Set(), totalScore: 0, totalCoins: 0, rounds: [],
+      mode, crew, planetIdx, boss: false, perks: new Set(), perkLog: new Set(), totalScore: 0, totalCoins: 0, rounds: [],
       deck: shuffle(CHALLENGES), bat: BATS.find(b => b.id === this.save.bat), ball: BALLS.find(b => b.id === this.save.ball),
     };
   }
@@ -605,7 +605,7 @@ class Game {
       <p class="sub">DIFFICULTY: ${(DIFFS[this.save.settings.diff] || DIFFS.pro).name}</p>
       <div class="spacer"></div>
       <button class="btn hot" data-act="play">PLAY BALL ▶</button>
-      ${r.perks.size ? `<div class="owned">${[...r.perks].map(id => `<span>${PERKS.find(x => x.id === id).name}</span>`).join('')}</div>` : ''}
+      ${r.perks.size ? `<div class="owned"><span class="lbl">THIS ROUND:</span>${[...r.perks].map(id => `<span>${PERKS.find(x => x.id === id).name}</span>`).join('')}</div>` : ''}
       <button class="btn ghost small" data-act="menu">◀ MENU</button>`, {
       play: () => this.beginBatting(),
       menu: () => this.title(),
@@ -826,6 +826,9 @@ class Game {
     const starCoins = stars * 40;
     const coins = r.coins + starCoins;
     sv.coins += coins; r.totalCoins += coins; r.totalScore += r.score;
+    // perks only last one round: spent once the round is scored (a bonus stage doesn't count as a round)
+    for (const id of r.perks) r.perkLog?.add(id);
+    r.perks.clear();
     if (!sv.best[p.id] || r.score > sv.best[p.id]) sv.best[p.id] = r.score;
     if (r.mode === 'quick' && pass && sv.unlocked < PLANETS.length && PLANETS.indexOf(p) === sv.unlocked - 1 && r.boss) sv.unlocked++;
     save();
@@ -863,7 +866,7 @@ class Game {
     const r = this.run;
     const pool = shuffle(PERKS.filter(p => !r.perks.has(p.id) && !(p.id === 'slowmo' && r.crew?.id === 'ninja'))).slice(0, 3);
     if (!pool.length) return next();
-    this.screen(`<div class="spacer"></div><div class="h1">${title}</div><p class="sub">Lasts the rest of this run.</p>
+    this.screen(`<div class="spacer"></div><div class="h1">${title}</div><p class="sub">Lasts for your next round only.</p>
       <div class="perks">${pool.map(p => `<button class="perk" data-act="take:${p.id}"><div class="ic">${PERK_ICON[p.icon] || '★'}</div><div><b>${p.name}</b><span>${p.desc}</span></div></button>`).join('')}</div>
       <div class="spacer"></div>`, {
       take: (id) => { r.perks.add(id); sfx.select(); next(); },
@@ -903,7 +906,7 @@ class Game {
       <div class="big">${fmt(r.totalScore)}<span style="font-size:.4em"> FT</span></div>
       <div class="panel"><table class="tbl">${r.rounds.map(x => `<tr><td>${x.planet}${x.boss ? ' · BOSS' : ''}</td><td>${fmt(x.score)} ft</td></tr>`).join('')}
       <tr><td>Coins this run</td><td>+${fmt(r.totalCoins + (won ? 500 : 0))} ¢</td></tr></table></div>
-      ${r.perks.size ? `<div class="owned">${[...r.perks].map(id => `<span>${PERKS.find(x => x.id === id).name}</span>`).join('')}</div>` : ''}
+      ${(() => { const used = new Set([...(r.perkLog || []), ...r.perks]); return used.size ? `<div class="owned"><span class="lbl">PERKS USED:</span>${[...used].map(id => `<span>${PERKS.find(x => x.id === id).name}</span>`).join('')}</div>` : ''; })()}
       <div class="spacer"></div>
       <button class="btn hot" data-act="again">NEW RUN</button><button class="btn" data-act="menu">MENU</button>`, {
       again: () => this.crewPick(c => this.startRun(c)), menu: () => this.title(),

@@ -172,6 +172,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .perk span { font: 600 16px/1.15 var(--cond); }
 .owned { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .owned span { background: var(--ink); color: var(--sun); border: 2px solid var(--sun); font: 11px var(--slam); padding: 3px 6px; }
+.owned span.lbl { background: none; border: 0; color: var(--paper); padding: 3px 2px; }
 
 /* results */
 .big { font: 900 italic clamp(64px, 20vw, 104px)/.9 var(--cond); color: var(--paper); text-align: center; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 6px 6px 0 var(--hot); }
