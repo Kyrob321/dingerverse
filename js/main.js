@@ -23,6 +23,8 @@ const $ = id => document.getElementById(id);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const fmt = n => Math.round(n).toLocaleString();
+// Swings per round (Derby Run / Quick Derby). The one counter: homers, outs and strikes each use one.
+const SWINGS = 12;
 const PERK_ICON = { ball: '●', boom: '✸', mag: 'U', bat: '/', eye: '◎', fire: '▲', two: '2', jet: '»', plus: '+', moon: '☾', coin: '¢', card: '♠' };
 
 class Game {
@@ -421,8 +423,8 @@ class Game {
         <li><b>Let go to swing.</b> Early = pull it, late = push it the other way.</li>
         <li>Ring <b>under</b> the ball lifts it. Ring <b>over</b> the ball = worm burner.</li>
         <li>Every homer becomes a ride. <b>Drag anywhere to steer</b>, hold <b>TURBO</b>. Smash glass, hit rings, grab coins.</li>
-        <li>Any swing that isn't a homer is an out. Taking a strike is an out too. Taking a ball is free.</li>
-        <li>A round ends when you run out of <b>outs</b> or <b>swings</b> (15). Make them count.</li>
+        <li>You get <b>${SWINGS} swings</b> a round. Every swing uses one, homer or not, and so does taking a strike. Taking a ball is free.</li>
+        <li>The round ends when your swings run out. Make them count.</li>
         <li>3 homers in a row = <b>NUCLEAR</b>. Everything gets hotter.</li>
         <li>Finish <b>challenge cards</b> for bonus feet.</li>
         <li>On a homer, <b>swipe up fast</b> to bat flip.</li>
@@ -600,8 +602,8 @@ class Game {
       <p class="sub">${label}</p>
       <div class="h1" style="font-size:clamp(34px,11vw,56px)">${p.name}</div>
       <div class="event" style="background:${r.boss ? 'var(--hot)' : 'var(--paper)'};color:${r.boss ? 'var(--paper)' : 'var(--ink)'}"><span>ON THE MOUND</span><b>${pc.name}</b><span>${pc.pitches.map(x => PITCHES[x].name).join(' · ')}</span></div>
-      ${r.mode === 'run' ? this.runMap(r.boss ? 'boss' : 'r1') + `<p class="sub goal">${this.goalLine()}<br><span class="fine">${this.swingsMax()} swings · ${this.outsMax()} outs · miss the target and the run ends</span></p>`
-        : `<p class="sub">${p.blurb}</p>${r.mode !== 'versus' ? `<p class="sub">BEAT <b style="color:var(--sun)">${fmt(this.target())}</b> FT · ${this.swingsMax()} SWINGS · ${this.outsMax()} OUTS</p>` : ''}`}
+      ${r.mode === 'run' ? this.runMap(r.boss ? 'boss' : 'r1') + `<p class="sub goal">${this.goalLine()}<br><span class="fine">${this.swingsMax()} swings · miss the target and the run ends</span></p>`
+        : `<p class="sub">${p.blurb}</p>${r.mode !== 'versus' ? `<p class="sub">BEAT <b style="color:var(--sun)">${fmt(this.target())}</b> FT · ${this.swingsMax()} SWINGS</p>` : ''}`}
       <p class="sub">DIFFICULTY: ${(DIFFS[this.save.settings.diff] || DIFFS.pro).name}</p>
       <div class="spacer"></div>
       <button class="btn hot" data-act="play">PLAY BALL ▶</button>
@@ -613,7 +615,7 @@ class Game {
     if (r.boss) sfx.horn();
   }
   target() { const p = this.planet(); return this.run.boss ? p.target[1] : p.target[0]; }
-  swingsMax() { return 15 + (this.run.perks.has('extra') ? 2 : 0); }
+  swingsMax() { return SWINGS + (this.run.perks.has('extra') ? 2 : 0); }
   outsMax() { return this.planet().outs + (this.run.perks.has('extra') ? 2 : 0); }
 
   beginBatting() {
@@ -709,7 +711,8 @@ class Game {
     } else if (r.mode === 'mini') {
       this.hud.setScore(r.score, r.miniGoal, 'GOAL', pop);
     } else this.hud.setScore(r.score, this.target(), 'TARGET', pop);
-    this.hud.setOuts(r.outs, r.outsMax);
+    // one counter: rounds with a swing limit show only SWINGS LEFT; the dots are for mini-game lives/pitches
+    if (r.swingsMax) this.hud.setOuts(0, 0); else this.hud.setOuts(r.outs, r.outsMax);
     this.hud.setSwings(r.swingsMax ? r.swings : null);
     this.hud.setCards(r.cards || [], this.cardMult());
     const need = r.perks.has('fuse') ? 2 : 3;
@@ -719,7 +722,7 @@ class Game {
   onBatResult(res) {
     const r = this.run;
     if (!r || this.mode !== 'bat') return;
-    if (r.swingsMax && (res.type === 'hr' || res.type === 'out' || (res.type === 'strike' && res.swung))) {
+    if (r.swingsMax && r.mode !== 'mini' && res.type !== 'ball') { // homer, out, or strike (swinging or taken): one swing
       r.swings--;
       if (r.swings === 1) setTimeout(() => this.hud.callout('LAST SWING!', 'hot'), 500);
     }
@@ -756,7 +759,7 @@ class Game {
     r.outs--; r.streak = 0; r.heat = 0;
     if (r.nuclear) { r.nuclear = false; this.hud.callout('COOLED OFF', 'meh'); musicIntensity(1); }
     this.refreshHud();
-    if (r.outs <= 0 || (r.swingsMax && r.swings <= 0)) this.endHalf();
+    if (r.swingsMax ? r.swings <= 0 : r.outs <= 0) this.endHalf();
   }
 
   afterRide(rr) {
@@ -1032,7 +1035,7 @@ class Game {
   }
 }
 
-// Versus: outs are 3 per half-inning and the crew follows the current player.
+// Versus: 6 swings per half-inning and the crew follows the current player.
 const _begin = Game.prototype.beginBatting;
 Game.prototype.beginBatting = function () {
   const r = this.run;
@@ -1041,7 +1044,7 @@ Game.prototype.beginBatting = function () {
     const cards = r.cards;
     _begin.call(this);
     r.outsMax = 3; r.outs = r.outsMax; r.cards = cards;
-    r.swingsMax = 8; r.swings = r.swingsMax;
+    r.swingsMax = 6; r.swings = r.swingsMax;
     this.refreshHud();
     return;
   }

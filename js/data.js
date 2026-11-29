@@ -29,7 +29,7 @@ export const PLANETS = [
   {
     id: 'lava', name: 'MAGMA BOWL', short: 'MAGMA',
     blurb: 'Volcanoes launch your ball sky-high. Do not touch the lava.',
-    gravity: 0.9, fence: 430, outs: 7, target: [7000, 9500],
+    gravity: 0.9, fence: 430, outs: 7, target: [6500, 9000],
     sky: ['#2a0505', '#ff3d00'], fog: '#7a1500', ground: '#3a2a26', dirt: '#ff6a00',
     accent: '#ffe600', stand: '#5a1a10', world: 'lava',
     pitcher: { name: 'MAGMO', skin: 'k', tone: '#ff5a1f', jersey: '#2a1410', pitches: ['heater', 'change'], speed: 1.08 },
@@ -47,7 +47,7 @@ export const PLANETS = [
   {
     id: 'void', name: 'EVENT HORIZON', short: 'BLACK HOLE',
     blurb: 'The final stadium. Gravity wells bend everything. Wormholes!',
-    gravity: 0.6, fence: 470, outs: 7, target: [12000, 16000],
+    gravity: 0.6, fence: 470, outs: 7, target: [15000, 19500],
     sky: ['#000000', '#00e0c6'], fog: '#00303a', ground: '#101418', dirt: '#00e0c6',
     accent: '#ff3df0', stand: '#1a1f28', world: 'void',
     pitcher: { name: 'NULL', skin: 'r', tone: '#222222', jersey: '#00e0c6', pitches: ['heater', 'change'], speed: 1.12 },
@@ -116,7 +116,7 @@ export const PERKS = [
   { id: 'fuse', name: 'SHORT FUSE', icon: 'fire', desc: 'Go NUCLEAR after 2 homers in a row instead of 3.' },
   { id: 'twin', name: 'TWIN DINGER', icon: 'two', desc: 'Perfect-swing homers score a ghost twin: +50% distance.' },
   { id: 'jet', name: 'JET ENGINE', icon: 'jet', desc: 'Turbo meter +60%.' },
-  { id: 'extra', name: 'EXTRA LIFE', icon: 'plus', desc: '+2 outs and +2 swings.' },
+  { id: 'extra', name: 'EXTRA SWINGS', icon: 'plus', desc: '+2 swings.' },
   { id: 'moonshoes', name: 'MOON SHOES', icon: 'moon', desc: 'Gravity −25%.' },
   { id: 'gold', name: 'GOLD GLOVE', icon: 'coin', desc: '+50% coins.' },
   { id: 'cards', name: 'CARD SHARK', icon: 'card', desc: 'Challenge cards are worth +50%.' },
