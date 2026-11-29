@@ -115,7 +115,7 @@ export function showDaySummary(app: App, st: DayStats, next: () => void): void {
   if (st.boxesOpened) notes.push(h('li', null, `Opened ${st.boxesOpened} box${st.boxesOpened > 1 ? 'es' : ''}: ${st.singlesAdded} singles into the case.`));
   if (st.abandons) notes.push(h('li', { class: 'bad' }, `${st.abandons} people gave up waiting at the till. Longest wait ${Math.round(st.waitMax)} minutes.`));
   if (so.length) notes.push(h('li', { class: 'warn' }, `Could not find what they wanted: ${so.slice(0, 4).map(([k, n]) => `${shortSku(s, k)} (${n})`).join(', ')}.`));
-  if (st.priceWalks) notes.push(h('li', null, `${st.priceWalks} times someone put something back because of the price.`));
+  if (st.priceWalks) notes.push(h('li', null, st.priceWalks === 1 ? 'Once, someone put something back because of the price.' : `${st.priceWalks} times someone put something back because of the price.`));
   for (const n of st.thanks) notes.push(h('li', { class: 'good' }, `${n} said thanks!`));
   if (st.buylist) notes.push(h('li', null, `Bought ${st.buylist.cards} cards over the counter: ${fmt(st.buylist.cashPaid)} cash, ${fmt(st.buylist.creditGiven)} store credit.`));
   if (st.online) notes.push(h('li', null, `Online store: ${st.online.orders} orders, ${fmt(st.online.revenue)}.`));
