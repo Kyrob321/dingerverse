@@ -108,6 +108,7 @@ export function showDaySummary(app: App, st: DayStats, next: () => void): void {
   for (const [k, v] of Object.entries(st.revenue)) if (v) lines.push(h('tr', { class: 'indent' }, h('td', null, catName[k] ?? k), h('td', { class: 'num' }, fmt(v))));
   const d = s.day;
   const notes: Child[] = [];
+  if (st.autoOrdered?.length) notes.push(h('li', null, `Weekly top-up order placed: ${st.autoOrdered.reduce((t, l) => t + l.qty, 0)} items, arriving Wednesday.`));
   if (st.delivered) notes.push(h('li', null, `Delivery: ${st.delivered.got.reduce((t, l) => t + l.qty, 0)} items arrived, paid ${fmt(st.delivered.paid)}.`, st.delivered.lottery ? ` Supply lottery: you asked for ${st.delivered.asked.reduce((t, l) => t + l.qty, 0)} and got ${st.delivered.got.reduce((t, l) => t + l.qty, 0)}.` : ''));
   if (st.gameNight) notes.push(h('li', null, st.gameNight.ran ? `Game night: ${st.gameNight.players} players, event profit ${fmt(st.gameNight.profit)} (${fmt(st.gameNight.perHead)} a head).` : `Game night did not run: ${st.gameNight.reason}.`));
   if (st.tournament) notes.push(h('li', null, st.tournament.ran ? `Release tournament: ${st.tournament.players} players, event profit ${fmt(st.tournament.profit)} (${fmt(st.tournament.perHead)} a head).` : `Tournament did not run: ${st.tournament.reason}.`));
@@ -447,7 +448,8 @@ export function suggestedOpeningOrder(app: App): void {
   const set = newestSetOn(s.day);
   const lines: [string, number][] = [[sku('pack', set), 168], [sku('box', set), 8], [sku('starter', set), 24], ['sleeves', 30], ['deckbox', 12], ['drink', 72], ['snack', 72]];
   for (const [k, q] of lines) setOrderQty(s, k, q);
-  app.toast('Starter order filled in. Change anything on the Order tab, then open the doors.');
+  s.shop.autoOrder = true;
+  app.toast('Starter order filled in, and the weekly top-up to your par levels is on. Change anything on the Order tab, then open the doors.');
   app.setTab('order');
 }
 

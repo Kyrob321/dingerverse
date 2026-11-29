@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run && node scripts/license-check.mjs",
     "balance": "vitest run --config vitest.balance.config.ts",
-    "pace": "node --experimental-strip-types scripts/pace.ts",
+    "pace": "node scripts/pace.mjs",
     "browser-test": "node scripts/browser-test.cjs"
   },
   "dependencies": {

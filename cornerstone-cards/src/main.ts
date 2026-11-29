@@ -25,4 +25,5 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
 
 const app = new App();
 (globalThis as { __app?: App }).__app = app;
+import('./sim/orders').then((o) => { (globalThis as { __cc?: unknown }).__cc = { repeatLastOrder: o.repeatLastOrder }; });
 void app.boot();

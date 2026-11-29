@@ -65,6 +65,7 @@ export class ReasonableBot implements Strategy {
     const day = state.day;
     const shop = state.shop;
     const newest = newestSetOn(day);
+    shop.autoOrder = false;
     // prices: list price, clearance on sets two releases old
     for (const c of PRICE_CATEGORIES) shop.prices.cat[c] = PRODUCTS[c].retail;
     for (let s = 0; s <= newest; s++) shop.prices.clearancePct[String(s)] = newest - s >= 2 ? 35 : 0;

@@ -59,6 +59,8 @@ export class App implements SceneHost {
   lastRestockMinute = -999;
   drawerOpen = false;
   pendingCloseSummary = false;
+  /** Browser tests speed up auto days with this. */
+  testSpeed = 1;
 
   constructor() {
     this.remote = (globalThis as { __remoteKV?: RemoteKV }).__remoteKV ?? null;
@@ -140,7 +142,7 @@ export class App implements SceneHost {
   }
   simMinutesPerSecond(): number {
     if (!this.state?.run || this.paused) return 0;
-    return this.autoMode ? (CLOSE_MINUTE - OPEN_MINUTE) / AUTO_DAY_SECONDS : ((CLOSE_MINUTE - OPEN_MINUTE) / LIVE_DAY_SECONDS) * this.speed;
+    return this.autoMode ? ((CLOSE_MINUTE - OPEN_MINUTE) / AUTO_DAY_SECONDS) * this.testSpeed : ((CLOSE_MINUTE - OPEN_MINUTE) / LIVE_DAY_SECONDS) * this.speed;
   }
   reduceMotion(): boolean { return this.settings.reduceMotion; }
   editMode() { return this.edit; }

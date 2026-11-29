@@ -192,6 +192,16 @@ function orderPanel(app: App, s: GameState, el: HTMLElement): void {
   const nd = nextDeliveryDay(day + 1);
   el.append(h('p', { class: 'small' }, first ? 'This first order arrives this morning, before you open.' : `Orders arrive on ${WEEKDAYS[weekday(nd)]}, ${shortDate(nd)}. You pay when they arrive. Too much stock ties up cash. Too little means empty shelves.`));
   const sold7 = soldLast7(s);
+  const parRows = Object.keys(s.shop.par).map((k) => {
+    const cat = k as PriceCategory;
+    const sk = cat === 'pack' || cat === 'box' || cat === 'starter' ? sku(cat, newestSetOn(day)) : cat;
+    return h('tr', null, h('td', null, PRODUCTS[cat].label), h('td', null, numInput(s.shop.par[k], (n) => { s.shop.par[k] = Math.max(0, Math.min(400, n)); app.refreshAll(); }, { min: '0', 'aria-label': `Par level for ${PRODUCTS[cat].label}` })), h('td', { class: 'num small' }, String(units(s.shop.stock[sk]))), h('td', { class: 'num small' }, String(sold7[sk] ?? 0)));
+  });
+  el.append(h('div', { class: 'card' + (s.shop.autoOrder ? '' : ' hl') },
+    h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: s.shop.autoOrder, onchange: (e: Event) => { s.shop.autoOrder = (e.target as HTMLInputElement).checked; app.refreshAll(); } }), h('b', null, 'Weekly top-up: every Monday, order back up to these par levels')),
+    h('p', { class: 'small muted' }, 'A par level is how many you want on hand after a delivery. Sealed product uses the newest set. Set it near what sells in a week, plus a little extra.'),
+    h('table', { class: 'small' }, h('tr', null, h('th', null, 'Item'), h('th', null, 'Par'), h('th', { class: 'num' }, 'Have'), h('th', { class: 'num' }, 'Sold, 7 days')), parRows),
+  ));
   const sets = orderableSetsWithPreorder(day);
   const rows: Child[] = [];
   const addRow = (k: string, note?: string) => {

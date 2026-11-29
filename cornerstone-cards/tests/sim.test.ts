@@ -196,3 +196,12 @@ describe('purity', () => {
     }
   });
 });
+
+describe('pace', () => {
+  test('a full year is 100 to 140 active minutes at default constants', async () => {
+    const { estimatePace } = await import('../src/sim/pace');
+    const p = estimatePace(12);
+    expect(p.perYearMin).toBeGreaterThanOrEqual(100);
+    expect(p.perYearMin).toBeLessThanOrEqual(140);
+  });
+});

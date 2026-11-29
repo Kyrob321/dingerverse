@@ -156,3 +156,24 @@ export function repeatLastOrder(state: GameState): OrderResult {
 }
 
 export function weekdayOf(day: number): number { return weekday(day); }
+
+/** Top every par item back up to its par level on the next delivery. Returns what was added. */
+export function orderToPar(state: GameState): OrderLine[] {
+  const shop = state.shop;
+  const newest = newestSetOn(state.day);
+  const added: OrderLine[] = [];
+  for (const [k, par] of Object.entries(shop.par)) {
+    if (!(k in PRODUCTS) || par <= 0) continue;
+    const cat = k as keyof typeof PRODUCTS;
+    const s = cat === 'pack' || cat === 'box' || cat === 'starter' ? sku(cat, newest) : cat;
+    const have = (shop.stock[s]?.shelf ?? 0) + (shop.stock[s]?.back ?? 0) + pendingQty(state, s);
+    const need = par - have;
+    if (need <= 0) continue;
+    const lot = PRODUCTS[cat].orderLot;
+    const arrive = arrivalFor(state, s);
+    const cur = shop.orders.find((o) => o.status === 'pending' && o.arriveDay === arrive)?.lines.find((l) => l.sku === s)?.qty ?? 0;
+    const r = setOrderQty(state, s, cur + Math.ceil(need / lot) * lot);
+    if (r.ok) added.push({ sku: s, qty: Math.ceil(need / lot) * lot });
+  }
+  return added;
+}

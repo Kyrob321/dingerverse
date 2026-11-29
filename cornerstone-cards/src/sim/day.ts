@@ -8,7 +8,7 @@ import {
   TOURNAMENT_PACKS_PER_PLAYER, FOLDING_TABLE_RENTAL, PLAYERS_PER_RUNNER, DEMO_START, DEMO_END, DEMO_NEW_PLAYER_CHANCE,
   DEMO_VISITORS_PER_HOUR, NEW_PLAYER_TRAFFIC, BOX_OPEN_MINUTES, PACKS_PER_BOX, PACK_SLOTS, MYTHIC_IN_RARE_SLOT_BPS,
   UTILITIES_PER_CUSTOMER, MANUAL_RESTOCK_MINUTES, REP_SAT_TARGET, REP_SAT_SPEED, REP_REVERSION, START_REPUTATION, Rarity, SINGLES_DEMAND_SCALE, SINGLES_SUBSTITUTE_CHANCE, DAYS_PER_MONTH, LATE_CLOSE_MINUTE,
-  BUYLIST_SELLERS_PER_WEEK, GRADE_MULT,
+  BUYLIST_SELLERS_PER_WEEK, GRADE_MULT, AUTO_ORDER_WEEKDAY,
 } from '../data/config';
 import { getSet, cardById, CardDef } from '../data/cards';
 import {
@@ -22,7 +22,7 @@ import { addStock, getItem, removeStock, restockShelf, units, addSingle, removeS
 import { parseSku, sealedMarket, sku as mkSku, singleMarket, singlePrice, isDeadSealed, singleMarketById } from './market';
 import { choiceProbs, computeMetrics, effectivePrice, priceIndex, selectionScore, ShopView } from './metrics';
 import { layoutAppeal } from './layout';
-import { deliverDue } from './orders';
+import { deliverDue, orderToPar } from './orders';
 import { onDuty, ownerEventBusy, runnerAvailable, staffDayCost, workersOn } from './staff';
 import type { CustomerRun, DayRun, DayStats, EventResult, GameState, ShopState } from './types';
 import { closeMonth } from './month';
@@ -113,6 +113,7 @@ export function startDay(state: GameState): DayRun {
     post('rent', `Rent for ${monthName(day)}`, [['exp:rent', cfg.rent], ['cash', -cfg.rent]]);
   }
   const del = deliverDue(state, post);
+  if (shop.autoOrder && weekday(day) === AUTO_ORDER_WEEKDAY && day > 0) { const added = orderToPar(state); if (added.length) stats.autoOrdered = added; }
   if (del) stats.delivered = del;
   morningRestock(shop);
   state.lastMetrics = computeMetrics(state);
@@ -944,7 +945,7 @@ export function closeDay(state: GameState): DayStats {
     const sold = Object.entries(stats.unitsBySku).some(([k, q]) => q > 0 && k.endsWith(':' + set));
     if (left === 0 && sold) state.flags.clearedSet = (state.flags.clearedSet ?? 0) + 1;
   }
-  state.flags.monthStockouts = (state.flags.monthStockouts ?? 0) + Object.values(stats.stockouts).reduce((a, b) => a + b, 0);
+  state.flags.monthStockouts = (state.flags.monthStockouts ?? 0) + Object.entries(stats.stockouts).filter(([k]) => k !== 'singles').reduce((a, [, b]) => a + b, 0);
   state.flags.monthGnProfit = (state.flags.monthGnProfit ?? 0) + (stats.gameNight?.profit ?? 0);
   state.flags.monthNewPlayers = (state.flags.monthNewPlayers ?? 0) + (stats.demo?.won ?? 0);
   state.flags.totalNewPlayers = (state.flags.totalNewPlayers ?? 0) + (stats.demo?.won ?? 0);

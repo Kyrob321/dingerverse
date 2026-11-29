@@ -63,6 +63,9 @@ export interface ShopState {
   loan: { principal: number; aprBps: number; months: number; payment: number; monthsPaid: number } | null;
   buylist: BuylistCfg;
   online: { open: boolean; openedDay: number } | null;
+  /** Par levels: the weekly order tops stock back up to these (newest set for sealed). */
+  par: Record<string, number>;
+  autoOrder: boolean;
 }
 
 export interface CustomerRun {
@@ -101,6 +104,7 @@ export interface DayStats {
   restocks: number;
   buylist?: { cards: number; cashPaid: number; creditGiven: number };
   online?: { orders: number; revenue: number };
+  autoOrdered?: OrderLine[];
 }
 
 export interface EventResult {

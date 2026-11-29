@@ -1,7 +1,7 @@
 import {
   REALISM, Realism, GameLength, GAME_LENGTHS, SAVE_VERSION, PRODUCTS, PRICE_CATEGORIES, BULK_DEFAULT_PRICE, START_REPUTATION,
   GAME_NIGHT_DEFAULT_FEE, GAME_NIGHT_DEFAULT_PRIZE_PACKS, TOURNAMENT_DEFAULT_FEE, TOURNAMENT_DEFAULT_PRIZE_PACKS, CUSTOMER_TYPES,
-  CUSTOMERS, DEFAULT_TABLES, TOWN_FORMAT_VERSION, START_MONTH, BUYLIST_DEFAULT_CASH_PCT, BUYLIST_DEFAULT_CREDIT_PCT, PriceCategory,
+  CUSTOMERS, DEFAULT_TABLES, DEFAULT_PAR, TOWN_FORMAT_VERSION, START_MONTH, BUYLIST_DEFAULT_CASH_PCT, BUYLIST_DEFAULT_CREDIT_PCT, PriceCategory,
 } from '../data/config';
 import { newLedger, post } from './ledger';
 import { loanPayment } from './money';
@@ -55,6 +55,8 @@ export function newShop(seed: string, id: string, name: string, emblem: number, 
     loan: takeLoan && loanCfg ? { ...loanCfg, payment: loanPayment(loanCfg.principal, loanCfg.aprBps, loanCfg.months), monthsPaid: 0 } : null,
     buylist: { on: false, cashPct: BUYLIST_DEFAULT_CASH_PCT, creditPct: BUYLIST_DEFAULT_CREDIT_PCT },
     online: null,
+    par: { ...DEFAULT_PAR },
+    autoOrder: false,
   };
 }
 

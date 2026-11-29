@@ -23,8 +23,8 @@ export const SPEEDS = [1, 2, 3] as const;
 // Pace budget, used by `npm run pace` and the in-game "time left" estimate.
 export const PACE = {
   liveDaysPerMonth: 2,
-  planSecondsPerDay: 3.5, // quick plan with "same as yesterday" most days
-  planSecondsLiveDay: 25,
+  planSecondsPerDay: 2, // most auto days run in batches ("auto until the next live day")
+  planSecondsLiveDay: 20,
   popupSecondsPerMonth: 60,
   silentCloseSeconds: 12,
   closeSummarySecondsPerDay: 0.5, // auto days batch summaries
@@ -100,6 +100,9 @@ export const MYTHIC_IN_RARE_SLOT_BPS = 1_250; // 12.5%
 // Weekly delivery day (0 = Monday). Orders placed before this day's open arrive this day.
 export const DELIVERY_WEEKDAY = 2; // Wednesday
 export const MAX_ORDER_LINES_QTY = 400;
+// Starting par levels (stock to top up to each week). Keys: newest-set sealed by category, plus accessories.
+export const DEFAULT_PAR: Record<string, number> = { pack: 144, box: 8, starter: 24, sleeves: 30, deckbox: 12, drink: 72, snack: 72 };
+export const AUTO_ORDER_WEEKDAY = 0; // Monday
 
 // ---------- Sets and singles ----------
 export const SET_SIZE = { C: 55, U: 33, R: 18, M: 4 };

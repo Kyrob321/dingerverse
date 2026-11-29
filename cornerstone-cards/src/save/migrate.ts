@@ -13,6 +13,8 @@ export const MIGRATIONS: Record<number, (s: Raw) => Raw> = {
     shop.buylist = shop.buylist ?? { on: false, cashPct: 50, creditPct: 60 };
     shop.online = shop.online ?? null;
     shop.wonPlayers = shop.wonPlayers ?? 0;
+    shop.par = shop.par ?? { pack: 144, box: 8, starter: 24, sleeves: 30, deckbox: 12, drink: 72, snack: 72 };
+    shop.autoOrder = shop.autoOrder ?? false;
     return { ...s, shop, flags: s.flags ?? {}, serviceHistory: s.serviceHistory ?? [], seenIsLines: s.seenIsLines ?? [], recent: s.recent ?? [], lastEvents: s.lastEvents ?? {}, v: 3 };
   },
 };
