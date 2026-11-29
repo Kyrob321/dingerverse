@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build && node scripts/size-check.mjs",
     "preview": "vite preview",
     "test": "vitest run && node scripts/license-check.mjs",
-    "balance": "vitest run --config vitest.balance.config.ts",
+    "balance": "vitest run --config vitest.balance.config.ts && node scripts/balance-report.mjs",
     "pace": "node scripts/pace.mjs",
     "browser-test": "node scripts/browser-test.cjs"
   },

@@ -8,7 +8,7 @@ import {
   TOURNAMENT_PACKS_PER_PLAYER, FOLDING_TABLE_RENTAL, PLAYERS_PER_RUNNER, DEMO_START, DEMO_END, DEMO_NEW_PLAYER_CHANCE,
   DEMO_VISITORS_PER_HOUR, NEW_PLAYER_TRAFFIC, BOX_OPEN_MINUTES, PACKS_PER_BOX, PACK_SLOTS, MYTHIC_IN_RARE_SLOT_BPS,
   UTILITIES_PER_CUSTOMER, MANUAL_RESTOCK_MINUTES, REP_SAT_TARGET, REP_SAT_SPEED, REP_REVERSION, START_REPUTATION, Rarity, SINGLES_DEMAND_SCALE, SINGLES_SUBSTITUTE_CHANCE, DAYS_PER_MONTH, LATE_CLOSE_MINUTE,
-  BUYLIST_SELLERS_PER_WEEK, GRADE_MULT, AUTO_ORDER_WEEKDAY,
+  BUYLIST_SELLERS_PER_WEEK, GRADE_MULT, AUTO_ORDER_WEEKDAY, CARD_PAYMENT_SHARE,
 } from '../data/config';
 import { getSet, cardById, CardDef } from '../data/cards';
 import {
@@ -19,7 +19,7 @@ import { Rng } from './rng';
 import { post as ledgerPost, balance, Acct } from './ledger';
 import { applyBps } from './money';
 import { addStock, getItem, removeStock, restockShelf, units, addSingle, removeSingle, removeBulk, singlesCount } from './inventory';
-import { parseSku, sealedMarket, sku as mkSku, singleMarket, singlePrice, isDeadSealed, singleMarketById } from './market';
+import { parseSku, sealedMarket, sku as mkSku, singleMarket, singlePrice, isDeadSealed, singleMarketById, setPopularity, townDemand } from './market';
 import { choiceProbs, computeMetrics, effectivePrice, priceIndex, selectionScore, ShopView } from './metrics';
 import { layoutAppeal } from './layout';
 import { deliverDue, orderToPar } from './orders';
@@ -51,6 +51,8 @@ export function expectedTraffic(state: GameState, day: number): number {
   if (isReleaseDay(day)) t *= RELEASE_DAY_BOOST;
   else if (isReleaseWeek(day)) t *= RELEASE_WEEK_BOOST;
   t *= repMult(state.shop.reputation);
+  t *= townDemand(state.town.seed, state.realism);
+  if (isReleaseWeek(day)) t *= Math.sqrt(setPopularity(state.town.seed, newestSetOn(day), state.realism));
   // The whole town's shoppers; each one then picks a shop (or none) in `arrive`.
   const n = Math.max(1, state.town.shops);
   t *= TOWN_SIZE_FACTOR[Math.min(3, n)];
@@ -147,6 +149,7 @@ export function startDay(state: GameState): DayRun {
   for (let t = OPEN_MINUTE + RESTOCK_INTERVAL_MIN; t < CLOSE_MINUTE; t += RESTOCK_INTERVAL_MIN) pushEvent(run, t, 'restock');
   // events
   if (isGameNight(day) && shop.plan.gameNight.on) { pushEvent(run, GAME_NIGHT_START, 'gn'); run.end = Math.max(run.end, GAME_NIGHT_END); tick(run, GAME_NIGHT_START - 10, 'Game night starts in 10 minutes'); }
+  if (isReleaseDay(day)) { const pop = setPopularity(state.town.seed, newestSetOn(day), state.realism); tick(run, OPEN_MINUTE + 30, pop > 1.15 ? 'The new set is a hit! People are buying more than usual.' : pop < 0.87 ? 'The new set is a bit of a flop. Fewer people want it.' : 'The new set is selling about as expected.'); }
   if (isTournamentDay(day) && shop.plan.tournament.on) { pushEvent(run, TOURNAMENT_START, 'tour'); tick(run, TOURNAMENT_START - 15, 'Release tournament check-in is open'); }
   if (shop.plan.demo && workersOnWindow(shop, day, 'demo', DEMO_START, DEMO_END)) {
     const v = r.poisson(DEMO_VISITORS_PER_HOUR * 3 * repMult(shop.reputation));
@@ -254,7 +257,7 @@ function arrive(state: GameState, run: DayRun, idx: number, r: Rng): void {
     // shop choice: my shop, a rival, or nowhere
     const views = viewsFor(state);
     const reg = p.reg ? shop.regulars.find((x) => x.id === p.reg) : undefined;
-    const probs = choiceProbs(p.type, views);
+    const probs = choiceProbs(p.type, views, REALISM[state.realism].onlinePull);
     if (reg) { // regulars are loyal unless unhappy
       probs[0] *= 1.8 + reg.mood * 0.15;
     }
@@ -366,6 +369,7 @@ function pick(state: GameState, run: DayRun, ci: number, r: Rng): void {
     if (k === 'drink' || k === 'snack') p *= 1 + attach;
     if (k === 'sleeves' || k === 'deckbox') p *= 1 + attach * 0.5;
     if (k === 'box' && isReleaseWeek(day)) p *= 2;
+    if (k === 'pack' || k === 'box' || k === 'starter') p *= setPopularity(state.town.seed, newestSetOn(day), state.realism);
     if (!r.chance(Math.min(0.98, p))) continue;
     if (k === 'single') {
       if (c.type === 'flipper') { flip(state, run, c, r, budget, (s, q, pr, co) => add(s, q, pr, co)); stops.add('singles'); continue; }
@@ -906,6 +910,9 @@ export function closeDay(state: GameState): DayStats {
   let cogsTotal = 0;
   for (const [cat, amt] of Object.entries(stats.cogs)) { if (amt) { cogsLines.push([`cogs:${cat}` as Acct, amt]); cogsTotal += amt; } }
   if (cogsTotal) post('cogs', 'Cost of what left the shelves today', [...cogsLines, ['inventory', -cogsTotal]]);
+  const fees = Math.round(((revTotal + stats.salesTax) * CARD_PAYMENT_SHARE * cfg.cardFeeBps) / 10_000);
+  if (fees > 0) post('cardfees', 'Card payment fees on today\'s sales', [['exp:cardFees', fees], ['cash', -fees]]);
+  stats.cardFees = fees;
   if (stats.tournament?.extraCost) post('event', 'Folding table rental for the tournament', [['exp:eventCosts', stats.tournament.extraCost], ['cash', -stats.tournament.extraCost]]);
   // Wages
   let wages = 0, ptax = 0;

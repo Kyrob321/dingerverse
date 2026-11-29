@@ -51,27 +51,31 @@ export interface RealismCfg {
   supply: 'off' | 'mild' | 'full';
   volatility: number; // 0..1 demand noise
   rewinds: number;
+  cardFeeBps: number; // fee on card payments
+  shrinkBps: number; // stock lost or stolen, as a share of product cost sold
+  onlinePull: number; // how tempting online shopping is (utility of the outside option)
 }
 
 export const REALISM: Record<Realism, RealismCfg> = {
   easy: {
     startCash: 3_000_000, loan: null, rent: 150_000, utilities: 18_000, insurance: 6_000, software: 3_000,
-    wage: 1_300, payrollTaxBps: 0, salesTaxBps: 0, incomeTaxBps: 0, supply: 'off', volatility: 0.1, rewinds: 3,
+    wage: 1_300, payrollTaxBps: 0, salesTaxBps: 0, incomeTaxBps: 0, supply: 'off', volatility: 0.1, rewinds: 3, cardFeeBps: 0, shrinkBps: 0, onlinePull: -0.6,
   },
   normal: {
     startCash: 2_000_000, loan: { principal: 1_000_000, aprBps: 800, months: 36 }, rent: 180_000, utilities: 22_000,
     insurance: 9_000, software: 3_000, wage: 1_500, payrollTaxBps: 800, salesTaxBps: 600, incomeTaxBps: 2_000,
-    supply: 'mild', volatility: 0.2, rewinds: 1,
+    supply: 'mild', volatility: 0.2, rewinds: 1, cardFeeBps: 200, shrinkBps: 320, onlinePull: -0.4,
   },
   real: {
     startCash: 1_500_000, loan: { principal: 1_500_000, aprBps: 1_100, months: 36 }, rent: 220_000, utilities: 26_000,
     insurance: 12_000, software: 3_000, wage: 1_700, payrollTaxBps: 1_000, salesTaxBps: 750, incomeTaxBps: 2_400,
-    supply: 'full', volatility: 0.32, rewinds: 1,
+    supply: 'full', volatility: 0.38, rewinds: 1, cardFeeBps: 300, shrinkBps: 550, onlinePull: -0.15,
   },
 };
 
 // Utilities grow a little with how busy the shop is (lights, heat, the drinks fridge).
 export const UTILITIES_PER_CUSTOMER = 3; // cents per visitor
+export const CARD_PAYMENT_SHARE = 0.75; // share of sales paid by card
 export const UTILITIES_PER_EVENT_HOUR = 150;
 
 // ---------- Products ----------
@@ -127,6 +131,8 @@ export const SEALED_MARKET_BY_AGE = [1.0, 0.9, 0.7];
 export const SEALED_DEAD_AGE = 3;
 export const BOX_OPEN_MINUTES = 90; // staff time to crack, sort and price one box
 export const SINGLES_DEMAND_SCALE = 1.0;
+export const SET_POPULARITY_SPREAD = 1.1; // times volatility: how much hit and flop sets differ
+export const TOWN_DEMAND_SPREAD = 0.6; // times volatility: how much towns differ
 export const SINGLES_SUBSTITUTE_CHANCE = 0.45;
 
 // ---------- Traffic ----------

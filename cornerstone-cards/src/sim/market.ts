@@ -1,6 +1,6 @@
 import {
   PRODUCTS, PriceCategory, SINGLE_BASE, POWER_MULT, SINGLES_HYPE, HYPE_DAYS, NEXT_SET_DROP, SINGLES_DECAY_PER_SET,
-  SEALED_MARKET_BY_AGE, SEALED_DEAD_AGE, REALISM, Realism, Rarity,
+  SEALED_MARKET_BY_AGE, SEALED_DEAD_AGE, REALISM, Realism, Rarity, SET_POPULARITY_SPREAD, TOWN_DEMAND_SPREAD,
 } from '../data/config';
 import { cardById, CardDef, getSet } from '../data/cards';
 import { newestSetOn, releaseDay, monthIndex } from './calendar';
@@ -111,3 +111,24 @@ export function singlePrice(market: number, pct: number): number {
 }
 
 export type RarityPct = Exclude<Rarity, 'C'>;
+
+// ---------- Luck that lasts: hit sets, flop sets, and how big this town's player base is ----------
+const popCache = new Map<string, number>();
+/** How popular a set turns out to be (1 = average). Same on every device for the same town. */
+export function setPopularity(worldSeed: string, set: number, realism: Realism): number {
+  const key = `${worldSeed}:${set}:${realism}`;
+  const hit = popCache.get(key);
+  if (hit !== undefined) return hit;
+  const vol = REALISM[realism].volatility;
+  const r = Rng.from(worldSeed, 'setpop', set);
+  const v = set === 0 ? 1 : Math.min(1.7, Math.max(0.55, Math.exp(r.normal() * vol * SET_POPULARITY_SPREAD)));
+  popCache.set(key, v);
+  return v;
+}
+
+/** This town's appetite for the game (1 = average). */
+export function townDemand(worldSeed: string, realism: Realism): number {
+  const vol = REALISM[realism].volatility;
+  const r = Rng.from(worldSeed, 'towndemand');
+  return Math.min(1.4, Math.max(0.7, Math.exp(r.normal() * vol * TOWN_DEMAND_SPREAD)));
+}

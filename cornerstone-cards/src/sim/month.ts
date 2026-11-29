@@ -56,6 +56,23 @@ export function closeMonth(state: GameState): MonthCloseResult {
     lines.push(`${q} ${PRODUCTS[info.cat].label.toLowerCase()}`);
   }
   if (writeOff > 0) post('writeoff', `Out-of-print stock written off: ${lines.join(', ')}`, [['exp:writeOff', writeOff], ['inventory', -writeOff]]);
+  // Shrinkage: the month-end count finds a little stock missing
+  let shrink = 0;
+  if (cfg.shrinkBps > 0) {
+    const [ms0, ms1] = monthRange(m);
+    const sold = sumAcct(state.ledger, 'cogs:sealed', ms0, ms1) + sumAcct(state.ledger, 'cogs:accessories', ms0, ms1) + sumAcct(state.ledger, 'cogs:snacks', ms0, ms1);
+    let target = applyBps(sold, cfg.shrinkBps);
+    const keys = Object.keys(state.shop.stock).filter((k) => units(state.shop.stock[k]) > 0).sort();
+    let guard = 0;
+    while (target > 0 && keys.length && guard++ < 500) {
+      const k = keys[guard % keys.length];
+      if (units(state.shop.stock[k]) <= 0) continue;
+      const c = removeStock(state.shop, k, 1);
+      shrink += c;
+      target -= c;
+    }
+    if (shrink > 0) post('shrink', 'Month-end count: stock lost, damaged or stolen', [['cogs:shrink', shrink], ['inventory', -shrink]]);
+  }
   // Quarterly income tax estimate (and year-end true-up)
   const quarterEnd = (m + 1) % REPORT_EVERY_MONTHS === 0;
   let incomeTax = 0;

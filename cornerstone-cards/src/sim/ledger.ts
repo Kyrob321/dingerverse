@@ -21,6 +21,7 @@ export const ACCOUNTS = {
   'cogs:snacks': { label: 'Cost of snacks and drinks sold', kind: 'cogs' },
   'cogs:events': { label: 'Prize packs and event product', kind: 'cogs' },
   'cogs:online': { label: 'Cost of online sales', kind: 'cogs' },
+  'cogs:shrink': { label: 'Shrinkage (stock lost or stolen)', kind: 'cogs' },
   'exp:rent': { label: 'Rent', kind: 'expense' },
   'exp:utilities': { label: 'Utilities', kind: 'expense' },
   'exp:insurance': { label: 'Insurance', kind: 'expense' },
@@ -30,6 +31,7 @@ export const ACCOUNTS = {
   'exp:writeOff': { label: 'Dead stock written off', kind: 'expense' },
   'exp:eventCosts': { label: 'Event costs (table rental)', kind: 'expense' },
   'exp:online': { label: 'Online store fees', kind: 'expense' },
+  'exp:cardFees': { label: 'Card payment fees', kind: 'expense' },
   'exp:interest': { label: 'Loan interest', kind: 'interest' },
   'exp:incomeTax': { label: 'Income tax', kind: 'tax' },
 } as const;
@@ -99,8 +101,8 @@ export function txsFor(led: Ledger, accts: Acct[], d0: number, d1: number): Tx[]
 export interface IsLine { key: string; label: string; cents: number; accts: Acct[]; bold?: boolean; indent?: boolean; explain: string }
 
 export const REV_ACCTS: Acct[] = ['rev:sealed', 'rev:singles', 'rev:accessories', 'rev:snacks', 'rev:events', 'rev:online'];
-export const COGS_ACCTS: Acct[] = ['cogs:sealed', 'cogs:singles', 'cogs:accessories', 'cogs:snacks', 'cogs:events', 'cogs:online'];
-export const OPEX_ACCTS: Acct[] = ['exp:rent', 'exp:utilities', 'exp:insurance', 'exp:software', 'exp:wages', 'exp:payrollTax', 'exp:writeOff', 'exp:eventCosts', 'exp:online'];
+export const COGS_ACCTS: Acct[] = ['cogs:sealed', 'cogs:singles', 'cogs:accessories', 'cogs:snacks', 'cogs:events', 'cogs:online', 'cogs:shrink'];
+export const OPEX_ACCTS: Acct[] = ['exp:rent', 'exp:utilities', 'exp:insurance', 'exp:software', 'exp:cardFees', 'exp:wages', 'exp:payrollTax', 'exp:writeOff', 'exp:eventCosts', 'exp:online'];
 
 export interface IncomeStatement {
   d0: number; d1: number;
@@ -122,7 +124,7 @@ export function incomeStatement(led: Ledger, d0: number, d1: number): IncomeStat
   for (const a of COGS_ACCTS) {
     const v = s(a);
     cogs += v;
-    if (v !== 0 || a !== 'cogs:online') lines.push({ key: a, label: ACCOUNTS[a].label, cents: v, accts: [a], indent: true, explain: 'What you paid the distributor for the items that left the shop.' });
+    if (v !== 0 || (a !== 'cogs:online' && a !== 'cogs:shrink')) lines.push({ key: a, label: ACCOUNTS[a].label, cents: v, accts: [a], indent: true, explain: a === 'cogs:shrink' ? 'Stock that went missing: damaged, miscounted or stolen. Found when you count the shelves at month end. Every shop has some.' : 'What you paid the distributor for the items that left the shop.' });
   }
   lines.push({ key: 'cogs', label: 'Cost of goods sold', cents: cogs, accts: COGS_ACCTS, bold: true, explain: 'What the sold items cost you at wholesale. Unsold stock is not here; it is still inventory.' });
   const gross = revenue - cogs;
@@ -131,7 +133,7 @@ export function incomeStatement(led: Ledger, d0: number, d1: number): IncomeStat
   for (const a of OPEX_ACCTS) {
     const v = s(a);
     opex += v;
-    if (v !== 0 || (a !== 'exp:online' && a !== 'exp:eventCosts')) lines.push({ key: a, label: ACCOUNTS[a].label, cents: v, accts: [a], indent: true, explain: explainExpense(a) });
+    if (v !== 0 || (a !== 'exp:online' && a !== 'exp:eventCosts' && a !== 'exp:cardFees')) lines.push({ key: a, label: ACCOUNTS[a].label, cents: v, accts: [a], indent: true, explain: explainExpense(a) });
   }
   lines.push({ key: 'opex', label: 'Operating expenses', cents: opex, accts: OPEX_ACCTS, bold: true, explain: 'The cost of keeping the doors open, whether you sell a lot or a little.' });
   const operating = gross - opex;
@@ -158,6 +160,7 @@ function explainExpense(a: Acct): string {
     case 'exp:writeOff': return 'Stock that could no longer be sold, taken off the books at month close.';
     case 'exp:eventCosts': return 'Extra event costs, like renting folding tables for a big tournament.';
     case 'exp:online': return 'Monthly fees for the online store.';
+    case 'exp:cardFees': return 'Most customers pay by card. The card company keeps a small cut of each card sale.';
     default: return '';
   }
 }

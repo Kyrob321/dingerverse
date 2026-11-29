@@ -105,6 +105,7 @@ export interface DayStats {
   buylist?: { cards: number; cashPaid: number; creditGiven: number };
   online?: { orders: number; revenue: number };
   autoOrdered?: OrderLine[];
+  cardFees?: number;
 }
 
 export interface EventResult {

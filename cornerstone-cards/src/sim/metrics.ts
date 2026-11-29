@@ -80,9 +80,9 @@ export function utility(type: CustomerType, v: ShopView): number {
 }
 
 /** Probabilities that a customer of this type picks each shop (last entry = stays home / buys online). */
-export function choiceProbs(type: CustomerType, views: ShopView[]): number[] {
+export function choiceProbs(type: CustomerType, views: ShopView[], outside = OUTSIDE_OPTION_UTILITY): number[] {
   const u = views.map((v) => utility(type, v) * CHOICE_SHARPNESS);
-  u.push(OUTSIDE_OPTION_UTILITY * CHOICE_SHARPNESS);
+  u.push(outside * CHOICE_SHARPNESS);
   const mx = Math.max(...u);
   const e = u.map((x) => Math.exp(x - mx));
   const s = e.reduce((a, b) => a + b, 0);
