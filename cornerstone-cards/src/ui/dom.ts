@@ -65,6 +65,6 @@ export function canvasEl(c: HTMLCanvasElement, cls = '', alt = ''): HTMLCanvasEl
 }
 
 export function focusFirst(el: HTMLElement): void {
-  const f = el.querySelector<HTMLElement>('[data-autofocus], button:not([disabled]), input, select, [tabindex="0"]');
+  const f = el.querySelector<HTMLElement>('[data-autofocus]') ?? el.querySelector<HTMLElement>('button:not([disabled]):not(.close), input, select, [tabindex="0"]');
   f?.focus();
 }

@@ -18,3 +18,14 @@ One line per decision the handoff did not make.
 - Reputation (0-100) moves a little each day with customer satisfaction and drifts slowly back toward 50. Stars = 1 + reputation / 25.
 - The avatar is the owner. The owner's job for the day (till, floor, events, demo, boxes) is set in the Plan; walking around in Live mode does not take the owner off that job. Event runners pull the owner off the till during the event, so the till slows down unless a part-timer covers it.
 - Computer rivals use a cheap scripted model (difficulty baseline + seeded monthly wobble for metrics and profit), not a full simulation. They do not react to the humans.
+- Balance needed more realistic costs than the handoff table lists: card payment fees (Normal 2%, Real 3% of card sales, 75% of sales by card) and shrinkage (stock lost or stolen, counted at month close in cost of goods sold: Normal 3.2%, Real 4.8% of product cost sold). Both have term cards. Easy has neither.
+- Lasting luck so Real is genuinely risky: each set gets a seeded popularity (hit or flop, spread scaled by the volatility dial) and each town a seeded demand level. Release day tells you if the new set is a hit or a flop. Real volatility raised from the table's "high" to 0.38 internally.
+- "Online pull" (the outside option in shop choice) is stronger in Real: online shops undercut you more.
+- Par levels and a weekly top-up order (every Monday, to par, arriving Wednesday) so Auto batches do not empty the shelves. Off by default; the "Fill in a starter order" button turns it on. The do-nothing bot never turns it on.
+- Customers browse 8 to 24 game minutes so the live shop floor looks busy enough to read.
+- In Plan, at most two new term cards open by themselves; the rest wait behind the "New word" button (and G).
+- The quarter-end bills step includes a year-end tax true-up box in the fourth quarter. There is no separate tax-time screen.
+- "Grow past one shop" is implemented as an online store (unlocks at $30,000 net worth). A second physical location is not built.
+- The buylist counter is in the Singles tab. Sellers grade cards Mint / Good / Played; store credit is a liability.
+- Speed in browser tests: `app.testSpeed` multiplies the clock (test hook only).
+- The game's main menu has no sign-in prompt. Sync status is a small badge.

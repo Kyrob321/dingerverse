@@ -89,6 +89,14 @@ export class App implements SceneHost {
     window.addEventListener('pagehide', () => this.onHide());
     requestAnimationFrame((t) => this.frame(t));
     await this.openMenu();
+    const ua = navigator.userAgent;
+    const ios = /iPhone|iPad|iPod/.test(ua) && /Safari/.test(ua) && !/CriOS|FxiOS/.test(ua);
+    const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    if (ios && !standalone && !this.settings.iosTipSeen && !this.store.cloudOk) {
+      this.toast('Tip: tap Share, then "Add to Home Screen" to keep this game and its saves handy.');
+      this.settings.iosTipSeen = true;
+      void this.saveSettings();
+    }
   }
 
   async saveSettings(): Promise<void> { await this.local.setItem('settings', JSON.stringify(this.settings)); }
@@ -142,7 +150,7 @@ export class App implements SceneHost {
   }
   simMinutesPerSecond(): number {
     if (!this.state?.run || this.paused) return 0;
-    return this.autoMode ? ((CLOSE_MINUTE - OPEN_MINUTE) / AUTO_DAY_SECONDS) * this.testSpeed : ((CLOSE_MINUTE - OPEN_MINUTE) / LIVE_DAY_SECONDS) * this.speed;
+    return this.autoMode ? ((CLOSE_MINUTE - OPEN_MINUTE) / AUTO_DAY_SECONDS) * this.testSpeed : ((CLOSE_MINUTE - OPEN_MINUTE) / LIVE_DAY_SECONDS) * this.speed * this.testSpeed;
   }
   reduceMotion(): boolean { return this.settings.reduceMotion; }
   editMode() { return this.edit; }
@@ -260,7 +268,7 @@ export class App implements SceneHost {
 
   afterPlanEnter(): void {
     const s = this.state!;
-    M.showQueuedTerms(this);
+    M.showQueuedTermsLimited(this);
     const w = M.cashWarningText(s);
     if (w && s.day % 7 === 0) this.toast(w);
   }
@@ -283,15 +291,16 @@ export class App implements SceneHost {
     this.refreshAll();
   }
 
-  rewind(): void {
+  rewind(confirmed = false): void {
     const s = this.state;
     if (!s) return;
+    if (!confirmed && s.rewindPoint && s.rewindsLeft > 0) { M.confirm(this, 'Rewind today?', `Your shop goes back to the start of today's plan. You have ${s.rewindsLeft} rewind${s.rewindsLeft === 1 ? '' : 's'} left this month.`, () => this.rewind(true)); return; }
     const r = rewindToday(s);
     if (!r) { this.toast(s.rewindsLeft <= 0 ? 'No rewinds left this month.' : 'Nothing to rewind yet today.'); return; }
     this.state = r;
     this.autoMode = false;
     this.autoDaysLeft = 0;
-    M.closeOverlay(this);
+    M.closeAll(this);
     this.toast(`Rewound to the start of today. ${r.rewindsLeft} rewind${r.rewindsLeft === 1 ? '' : 's'} left this month.`);
     void this.save('now');
     this.refreshAll();

@@ -183,3 +183,5 @@ tr.indent td:first-child { padding-left: 1.2em; }
   .sheet-toggle-land { display: inline-block !important; }
 }
 .sheet-toggle-land { display: none; }
+.show-phone { display: none; }
+@media (max-width: 820px) { .show-phone { display: inline; } .toast { font-size: 0.85em; max-width: 88vw; border-radius: 12px; } #topbar .chip { padding: 0.2em 0.5em; } }

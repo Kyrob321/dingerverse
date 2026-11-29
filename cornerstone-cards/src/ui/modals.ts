@@ -43,11 +43,10 @@ export function openModal(app: App, content: Child[], opts: { wide?: boolean; on
 
 export function closeOverlay(app: App): void {
   const top = stack.pop();
-  if (top) { top.el.remove(); top.onClose?.(); }
-  if (stack.length) { stack[stack.length - 1].el.classList.remove('hidden'); focusFirst(stack[stack.length - 1].el); return; }
-  $('#overlay').classList.add('hidden');
-  app.overlayOpen = false;
-  lastFocus?.focus?.();
+  if (top) top.el.remove();
+  if (stack.length) { stack[stack.length - 1].el.classList.remove('hidden'); focusFirst(stack[stack.length - 1].el); }
+  else { $('#overlay').classList.add('hidden'); app.overlayOpen = false; lastFocus?.focus?.(); }
+  top?.onClose?.();
 }
 
 export function closeAll(app: App): void { while (stack.length) { const t = stack.pop()!; t.el.remove(); } $('#overlay').classList.add('hidden'); app.overlayOpen = false; }
@@ -174,7 +173,11 @@ export function showTerm(app: App, id: string, fromQueue: boolean, after?: () =>
   blip(app.settings.sound, 'card');
 }
 
-export function showQueuedTerms(app: App, force = false): void {
+let shownThisBreak = 0;
+/** In Plan, at most two new cards open by themselves; the rest wait behind the "New word" button. */
+export function showQueuedTermsLimited(app: App): void { shownThisBreak = 0; showQueuedTerms(app, false, 2); }
+
+export function showQueuedTerms(app: App, force = false, limit = 99): void {
   const s = app.state;
   if (!s || !s.termsQueue.length) return;
   if (s.phase === 'run' && !force) {
@@ -186,7 +189,8 @@ export function showQueuedTerms(app: App, force = false): void {
   }
   if (app.overlayOpen && !force) return;
   const id = s.termsQueue[0];
-  showTerm(app, id, true, () => { if (s.termsQueue.length && s.phase !== 'run') showQueuedTerms(app, true); });
+  shownThisBreak++;
+  showTerm(app, id, true, () => { if (s.termsQueue.length && s.phase !== 'run' && shownThisBreak < limit) showQueuedTerms(app, true, limit); });
 }
 
 // ---------- Explain this ----------
@@ -330,6 +334,11 @@ export function showQuarterReport(app: App, done: () => void): void {
         h('tr', null, h('td', null, 'Sales tax sent to the state (not your money)'), months.map(() => h('td')), h('td', { class: 'num' }, fmt(-tax, { noCents: true }))),
         princ ? h('tr', null, h('td', null, 'Loan principal paid back (not a cost)'), months.map(() => h('td')), h('td', { class: 'num' }, fmt(princ, { noCents: true }))) : null,
       ));
+      if ((q + 1) % 4 === 0 && REALISM[s.realism].incomeTaxBps > 0) {
+        const y0 = Math.floor(q / 4) * 4 * 3 * DAYS_PER_MONTH;
+        const yis = incomeStatement(s.ledger, y0, d1);
+        body.push(h('div', { class: 'card hl' }, h('b', null, 'Year-end tax true-up. '), `Profit before tax for the year: ${fmt(yis.preTax)}. Tax for the year at the made-up ${REALISM[s.realism].incomeTaxBps / 100}% rate: ${fmt(Math.max(0, Math.round(yis.preTax * REALISM[s.realism].incomeTaxBps / 10000)))}. Your quarterly estimates added up to ${fmt(yis.tax)}, and this last payment (or refund) settles the difference.`));
+      }
       body.push(h('p', { class: 'small muted' }, 'These were paid automatically on their normal dates. Tax rates in this game are made-up and simplified.'));
     } else if (i === 2) {
       body.push(h('h2', null, `Income statement, quarter ${q + 1}`));

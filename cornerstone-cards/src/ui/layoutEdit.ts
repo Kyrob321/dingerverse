@@ -37,7 +37,7 @@ export function editTile(app: App, x: number, y: number): void {
   }
   if (sel) {
     const next = s.shop.layout.map((f) => (f.id === sel.id ? { ...f, x, y } : f));
-    if (tryLayout(app, next)) app.edit.selected = null;
+    if (tryLayout(app, next)) { app.edit.selected = null; app.refreshAll(); }
   }
 }
 
@@ -53,7 +53,7 @@ export function removeSelected(app: App): void {
   if (!s || !app.edit?.selected) return;
   const f = s.shop.layout.find((x) => x.id === app.edit!.selected);
   if (!f || !FIXTURE_INFO[f.kind].removable) { app.toast('That fixture is needed. Move it instead.'); return; }
-  if (tryLayout(app, s.shop.layout.filter((x) => x.id !== f.id))) app.edit.selected = null;
+  if (tryLayout(app, s.shop.layout.filter((x) => x.id !== f.id))) { app.edit.selected = null; app.refreshAll(); }
 }
 
 export function addFixture(app: App, kind: FixtureKind): void {

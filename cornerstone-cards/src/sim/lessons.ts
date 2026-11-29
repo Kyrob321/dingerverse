@@ -30,6 +30,7 @@ export function triggerTerms(s: GameState, hook: Hook): void {
     if (st.buylist && st.buylist.cards > 0) want(s, ['buylist-spread', 'store-credit']);
     if (st.demo && st.demo.won > 0) want(s, ['cac']);
     if (s.day >= 6) want(s, ['reputation']);
+    if ((st.cardFees ?? 0) > 0 && s.day >= 2) want(s, ['card-fees']);
     if (s.day >= 4) want(s, ['markup']);
     const newest = newestSetOn(s.day);
     if (newest >= 2 && Object.keys(s.shop.stock).some((k) => k.endsWith(':' + (newest - 2)) && (s.shop.stock[k].shelf + s.shop.stock[k].back) > 0)) want(s, ['dead-stock']);
@@ -47,6 +48,7 @@ export function triggerTerms(s: GameState, hook: Hook): void {
     if (s.ledger.txs.some((t) => t.k === 'writeoff')) want(s, ['write-off', 'dead-stock']);
     if (is.net > 0 && br.endCash < br.startCash) want(s, ['profit-vs-cash', 'working-capital', 'cash-flow']);
     if (is.net < 0) want(s, ['break-even']);
+    if (s.ledger.txs.some((t) => t.k === 'shrink')) want(s, ['shrinkage']);
   }
   if (hook === 'quarter') {
     want(s, ['income-statement', 'net-income', 'fixed-cost', 'overhead', 'net-worth', 'cash-flow']);

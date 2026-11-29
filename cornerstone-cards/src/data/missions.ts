@@ -16,7 +16,7 @@ export const MISSIONS: Mission[] = [
   { id: 'cash-up', title: 'Cash up', how: 'Finish a month with more cash than you started it with.', reward: 'Title: Penny Wise', check: (s) => hist(s).some((h) => h.cashEnd > h.cashStart) },
   { id: 'both-up', title: 'Profit and cash, both up', how: 'Finish a month with profit and cash both up.', reward: 'Title: Steady Hands', check: (s) => hist(s).some((h) => h.cashEnd > h.cashStart && h.net > 0) },
   { id: 'hire', title: 'Hire a part-timer', how: 'Hire your first part-timer in the Staff tab.', reward: 'Title: Boss', check: (s) => s.shop.staff.length > 0 || (s.flags.hired ?? 0) > 0 },
-  { id: 'three-months', title: 'Rainy day fund', how: 'Keep three months of bills in cash.', reward: 'Title: Planner', check: (s) => balance(s.ledger, 'cash') >= 3 * monthlyBills(s) },
+  { id: 'three-months', title: 'Rainy day fund', how: 'Keep three months of bills in cash.', reward: 'Title: Planner', check: (s) => s.history.length >= 1 && balance(s.ledger, 'cash') >= 3 * monthlyBills(s) },
   { id: 'clearance', title: 'Clear the decks', how: 'Run a clearance sale on an old set and sell it all.', reward: 'Title: Bargain Bin Hero', check: (s) => (s.flags.clearedSet ?? 0) > 0 },
   { id: 'thanks', title: 'A regular says thanks', how: 'Keep a regular happy until they thank you.', reward: 'Title: Town Favorite', check: (s) => s.moments.some((m) => m.text.endsWith('said thanks')) },
   { id: 'four-star', title: 'Four stars', how: 'Reach a reputation of 75 (4 stars).', reward: 'Title: Four-Star Shop', check: (s) => s.shop.reputation >= 75 },

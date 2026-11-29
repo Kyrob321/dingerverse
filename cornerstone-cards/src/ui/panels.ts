@@ -34,7 +34,7 @@ export function renderDrawer(app: App, focus?: string): void {
   const scrollTop = d.querySelector('.body')?.scrollTop ?? 0;
   clear(d);
   if (!s) return;
-  const handle = h('button', { type: 'button', class: 'sheet-handle', 'aria-label': 'Show or hide the panel', onclick: () => d.classList.toggle('open') }, d.classList.contains('open') ? '▼ ' + tabName(app.tab) : '▲ ' + tabName(app.tab) + ' (tap to open)');
+  const handle = h('button', { type: 'button', class: 'sheet-handle', 'aria-label': 'Show or hide the panel', onclick: () => { d.classList.toggle('open'); handle.textContent = d.classList.contains('open') ? '▼ ' + tabName(app.tab) : '▲ ' + tabName(app.tab) + ' (tap to open)'; } }, d.classList.contains('open') ? '▼ ' + tabName(app.tab) : '▲ ' + tabName(app.tab) + ' (tap to open)');
   const tabs = h('div', { class: 'tabs', role: 'tablist' }, TABS.map(([t, label]) => h('button', {
     type: 'button', role: 'tab', 'aria-selected': String(app.tab === t),
     onclick: () => { app.tab = t; renderDrawer(app); d.classList.add('open'); },

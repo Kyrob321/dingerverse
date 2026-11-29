@@ -69,7 +69,7 @@ export const REALISM: Record<Realism, RealismCfg> = {
   real: {
     startCash: 1_500_000, loan: { principal: 1_500_000, aprBps: 1_100, months: 36 }, rent: 220_000, utilities: 26_000,
     insurance: 12_000, software: 3_000, wage: 1_700, payrollTaxBps: 1_000, salesTaxBps: 750, incomeTaxBps: 2_400,
-    supply: 'full', volatility: 0.38, rewinds: 1, cardFeeBps: 300, shrinkBps: 550, onlinePull: -0.15,
+    supply: 'full', volatility: 0.38, rewinds: 1, cardFeeBps: 300, shrinkBps: 480, onlinePull: -0.15,
   },
 };
 
@@ -212,7 +212,7 @@ export const SERVE_MINUTES_PER_ITEM = 0.35;
 export const OWNER_JUGGLING_SLOWDOWN = 2.2; // service time multiplier when nobody is on the till
 export const RESTOCK_INTERVAL_MIN = 60; // floor staff top up shelves this often
 export const MANUAL_RESTOCK_MINUTES = 15;
-export const BROWSE_MINUTES: [number, number] = [4, 14];
+export const BROWSE_MINUTES: [number, number] = [8, 24];
 
 // ---------- Staff ----------
 export type Job = 'till' | 'floor' | 'events' | 'demo' | 'boxes';

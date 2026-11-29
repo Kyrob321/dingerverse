@@ -1,7 +1,7 @@
 import type { App } from '../app';
 import { h, clear, $, btn, canvasEl } from './dom';
 import { fmt } from '../sim/money';
-import { dateLabel, clockLabel, monthIndex } from '../sim/calendar';
+import { dateLabel, clockLabel, monthIndex, shortDate } from '../sim/calendar';
 import { liveCash } from '../sim/day';
 import { stars } from '../sim/metrics';
 import { emblemCanvas } from '../scene/art';
@@ -31,18 +31,19 @@ export function renderTopbar(app: App): void {
   emb.style.width = '30px'; emb.style.height = '30px';
   const phaseLabel = s.phase === 'plan' ? 'Planning' : s.phase === 'run' ? (app.autoMode ? 'Auto day' : app.paused ? 'Paused' : 'Open') : s.phase === 'close' ? 'Closed' : s.phase === 'quarter' ? 'Quarter end' : 'Game over';
   bar.append(
-    btn('☰ Menu', () => void app.openMenu(), { 'aria-label': 'Main menu' }),
+    btn('☰', () => void app.openMenu(), { 'aria-label': 'Main menu' }),
     emb,
     h('span', { class: 'title hide-phone' }, s.shop.name),
-    h('span', { class: 'chip', title: 'Game date' }, dateLabel(Math.min(s.day, s.months * DAYS_PER_MONTH - 1))),
-    h('span', { class: 'chip', title: 'Shop clock' }, `⏱ ${clockLabel(minute)} · ${phaseLabel}`),
+    h('span', { class: 'chip hide-phone', title: 'Game date' }, dateLabel(Math.min(s.day, s.months * DAYS_PER_MONTH - 1))),
+    h('span', { class: 'chip show-phone', title: 'Game date' }, shortDate(Math.min(s.day, s.months * DAYS_PER_MONTH - 1))),
+    h('span', { class: 'chip', title: 'Shop clock' }, `⏱ ${clockLabel(minute)}`, h('span', { class: 'hide-phone' }, ` · ${phaseLabel}`)),
     h('button', { type: 'button', class: 'chip', title: 'Cash. Tap to see where it came from.', onclick: () => explainCash(app) }, 'Cash ', h('b', null, fmt(liveCash(s)))),
     h('span', { class: 'chip hide-phone', title: 'Reputation' }, `★ ${stars(s.shop.reputation).toFixed(1)}`),
     h('span', { class: 'spacer' }),
   );
   if (s.phase === 'run' && !app.autoMode) {
     bar.append(
-      h('button', { type: 'button', class: app.paused ? 'on' : '', onclick: () => app.togglePause(), 'aria-label': app.paused ? 'Resume (Space)' : 'Pause (Space)' }, app.paused ? '▶ Resume' : '❚❚ Pause'),
+      h('button', { type: 'button', class: app.paused ? 'on' : '', onclick: () => app.togglePause(), 'aria-label': app.paused ? 'Resume (Space)' : 'Pause (Space)' }, app.paused ? '▶' : '❚❚', h('span', { class: 'hide-phone' }, app.paused ? ' Resume' : ' Pause')),
       ...[1, 2, 3].map((n) => h('button', { type: 'button', class: app.speed === n ? 'on' : '', onclick: () => app.setSpeed(n), 'aria-label': `Speed ${n}x`, 'aria-pressed': String(app.speed === n) }, `${n}x`)),
     );
   }
