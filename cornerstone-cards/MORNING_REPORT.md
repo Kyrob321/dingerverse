@@ -33,7 +33,7 @@ Every milestone M0 to M8 is done. M9 is partly done (details under "What I cut")
 
 ## Test results (exact)
 
-- **`npm test`:** 35/35 unit tests pass. They cover:
+- **`npm test`:** 32/32 unit tests pass. They cover:
   - cents-only money and the loan check: $10,000 at 8% for 36 months = $313.36
   - books that reconcile every month: inventory account = stock records, every account sums to zero, income statement lines add up to net income, profit-vs-cash bridge = actual cash change, net worth = owner money + profit
   - determinism, and live stepping matching auto
@@ -42,7 +42,7 @@ Every milestone M0 to M8 is done. M9 is partly done (details under "What I cut")
   - a town store with two shops, stale or missing rivals, malformed data and timeouts
   - pace (133 min per year), and no use of the built-in random source in the sim
 - **License check:** 36 packages, all permissive (MIT 32, Apache-2.0 2, ISC 1, BSD-3-Clause 1).
-- **`npm run build`:** passes. Size 1,408 KB (limit 3,072 KB).
+- **`npm run build`:** passes. Size 1,412 KB (limit 3,072 KB).
 - **`npm run balance`** (200 games × 5 strategies × 3 realism levels): all 21 assertions pass. Normal, reasonable bot:
 
   | Measure | Result | Target |
