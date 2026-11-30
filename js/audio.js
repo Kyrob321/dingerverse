@@ -10,12 +10,12 @@ export function initAudio() {
   try {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
   } catch { return; }
-  master = ctx.createGain(); master.gain.value = 0.9;
+  master = ctx.createGain(); master.gain.value = muted ? 0 : 0.9; // the saved Sound setting, set before the first tap
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -14; comp.ratio.value = 6;
   master.connect(comp).connect(ctx.destination);
   sfxBus = ctx.createGain(); sfxBus.connect(master);
-  musicBus = ctx.createGain(); musicBus.gain.value = 0.32; musicBus.connect(master);
+  musicBus = ctx.createGain(); musicBus.gain.value = musicOn ? 0.32 : 0; musicBus.connect(master); // saved Music setting
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;

@@ -25,6 +25,8 @@ const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { c
 const fmt = n => Math.round(n).toLocaleString();
 // Swings per round (Derby Run / Quick Derby). The one counter: homers, outs and strikes each use one.
 const SWINGS = 12;
+const SOUND_KEY = 'dingerverse-sound-v1';
+const deviceSound = () => { try { return JSON.parse(localStorage.getItem(SOUND_KEY)); } catch { return null; } };
 const PERK_ICON = { ball: '●', boom: '✸', mag: 'U', bat: '/', eye: '◎', fire: '▲', two: '2', jet: '»', plus: '+', moon: '☾', coin: '¢', card: '♠' };
 
 class Game {
@@ -54,9 +56,15 @@ class Game {
     this.renderer.setAnimationLoop(() => this.frame());
   }
 
+  // Sound and Music are for this device, not a player: off stays off across reloads and player switches.
   applySettings() {
-    const s = this.save.settings;
+    const s = this.save.settings, d = deviceSound();
+    if (d) { s.muted = !!d.muted; s.music = d.music !== false; }
     setMuted(s.muted); setMusic(s.music);
+  }
+  soundChanged() {
+    const s = this.save.settings;
+    try { localStorage.setItem(SOUND_KEY, JSON.stringify({ muted: !!s.muted, music: !!s.music })); } catch { }
   }
 
   resize() {
@@ -210,6 +218,7 @@ class Game {
       set: (k) => {
         if (k === 'diff') { this.cycleDiff(); this.title(); return; }
         if (k === 'muted') st.muted = !st.muted; else st[k] = !st[k];
+        if (k === 'muted' || k === 'music') this.soundChanged();
         save(); this.applySettings();
         if (k === 'bighead') this.hud.toast(st.bighead ? 'BIG HEAD MODE: ON' : 'BIG HEAD MODE: OFF');
         this.title();
@@ -799,7 +808,7 @@ class Game {
       <button class="btn ghost" data-act="quit">QUIT TO MENU</button><div class="spacer"></div>`, {
       resume: () => this.resume(),
       help: () => this.help(() => { this.paused = false; this.pause(); }),
-      set: (k) => { if (k === 'diff') this.cycleDiff(); else { if (k === 'muted') st.muted = !st.muted; else st[k] = !st[k]; save(); this.applySettings(); } this.paused = false; this.pause(); },
+      set: (k) => { if (k === 'diff') this.cycleDiff(); else { if (k === 'muted') st.muted = !st.muted; else st[k] = !st[k]; this.soundChanged(); save(); this.applySettings(); } this.paused = false; this.pause(); },
       quit: () => { this.paused = false; this.title(); },
     });
   }
