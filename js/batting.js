@@ -100,6 +100,7 @@ export class Batting {
   // cfg: { planet, crew, bat, ball, bighead, mods(fn), onResult }
   enter(scene, cfg) {
     this.scene = scene; this.cfg = cfg;
+    this.pending = null; this.hit = null; this.flyBat = null; this.ballToMitt = false; this.down = false; this.swingT = -1; // nothing left over from a quit round
     const { planet, crew, bat } = cfg;
     if (this.batter) this.batter.parent?.remove(this.batter);
     this.batter = buildBatter(crew, bat, cfg.bighead);
@@ -280,7 +281,7 @@ export class Batting {
       else res.kind = 'whiff';
       this.pending = { at: swingDelay, res }; return;
     }
-    if (Math.abs(err) > win || dist > 1.18) { res.kind = 'whiff'; res.why = Math.abs(err) > win ? (err < 0 ? 'TOO EARLY' : 'TOO LATE') : Math.abs(dy) >= Math.abs(dx) ? (dy > 0 ? 'BALL WAS HIGHER' : 'BALL WAS LOWER') : (dx > 0 ? 'BALL WAS RIGHT' : 'BALL WAS LEFT'); this.pending = { at: swingDelay, res }; return; }
+    if (Math.abs(err) > win || dist > 1.18) { res.kind = 'whiff'; res.why = Math.abs(err) > win ? ((Math.abs(err) < win * 1.35 ? 'SO CLOSE · ' : '') + (err < 0 ? 'TOO EARLY' : 'TOO LATE')) : Math.abs(dy) >= Math.abs(dx) ? (dy > 0 ? 'BALL WAS HIGHER' : 'BALL WAS LOWER') : (dx > 0 ? 'BALL WAS RIGHT' : 'BALL WAS LEFT'); this.pending = { at: swingDelay, res }; return; }
     const tq = 1 - Math.pow(Math.abs(err) / win, 1.6);
     const pq = 1 - Math.min(1, dist) ** 2 * 0.55;
     const q = Math.max(0, tq * pq);

@@ -60,5 +60,17 @@
 <div id="screen"></div>
 
 <script type="module" src="js/main.js"></script>
+<noscript><p style="color:#fff;font:700 18px sans-serif;padding:24px">DINGERVERSE needs JavaScript.</p></noscript>
+<script>
+// if the game engine never starts (offline, blocked CDN), say so instead of showing a blank page
+setTimeout(function () {
+  if (window.game || document.getElementById('loadfail')) return;
+  var d = document.createElement('div'); d.id = 'loadfail';
+  d.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;place-content:center;gap:14px;text-align:center;background:#0e0b16;color:#fff;font:800 18px sans-serif;padding:24px';
+  d.innerHTML = "Still loading… or the game couldn't load.<br><small style='opacity:.7'>Check your connection.</small><button onclick='location.reload()' style='font:800 18px sans-serif;padding:12px 20px;border:0;background:#ffe600'>RELOAD</button>";
+  document.body.appendChild(d);
+  var t = setInterval(function () { if (window.game) { d.remove(); clearInterval(t); } }, 500);
+}, 12000);
+</script>
 </body>
 </html>

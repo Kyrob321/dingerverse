@@ -182,3 +182,17 @@ export function ballTex(kind) {
     }
   });
 }
+
+// Free a scene's GPU memory: geometries, materials and their textures. Safe for shared assets, since three re-uploads on next use.
+export function disposeScene(root) {
+  const seen = new Set();
+  root.traverse(o => {
+    o.geometry?.dispose?.();
+    if (o.isInstancedMesh) o.dispose?.();
+    for (const m of [].concat(o.material || [])) {
+      if (!m || seen.has(m)) continue; seen.add(m);
+      for (const k in m) if (m[k]?.isTexture) m[k].dispose();
+      m.dispose();
+    }
+  });
+}

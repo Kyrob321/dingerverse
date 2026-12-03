@@ -24,7 +24,7 @@ export function initAudio() {
   playMusic(wantedMusic);
 }
 
-export function setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : 0.9; if (m) speechSynthesis?.cancel?.(); }
+export function setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : 0.9; if (m && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel?.(); }
 export function setMusic(on) { musicOn = on; if (musicBus) musicBus.gain.value = on ? 0.32 : 0; }
 export const isMuted = () => muted;
 

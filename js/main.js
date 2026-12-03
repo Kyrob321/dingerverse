@@ -10,6 +10,7 @@ import { Snow } from './snow.js';
 // holiday logo: Santa hat on DINGER, a ribbon under it
 const XMAS_LOGO = '<div class="logo xmas"><span class="l1"><i class="hat"></i>DINGER</span><span class="l2">VERSE</span><br><small>THE HOME RUN DERBY THAT LEFT THE PLANET</small><div class="holiday">★ HOLIDAY EDITION ★</div></div>';
 import { buildStadium } from './stadium.js';
+import { disposeScene } from './toon.js';
 import { Batting } from './batting.js';
 import { Ride } from './ride.js';
 import { Hud } from './hud.js';
@@ -25,6 +26,14 @@ const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { c
 const fmt = n => Math.round(n).toLocaleString();
 // Swings per round (Derby Run / Quick Derby). The one counter: homers, outs and strikes each use one.
 const SWINGS = 12;
+// a saved crew/bat/ball that no longer exists falls back to a default instead of crashing a round
+function fixIds(sv) {
+  if (!sv) return sv;
+  if (!CREWS.some(c => c.id === sv.crew)) sv.crew = CREWS[0].id;
+  if (!BATS.some(b => b.id === sv.bat)) sv.bat = BATS[0].id;
+  if (!BALLS.some(b => b.id === sv.ball)) sv.ball = BALLS[0].id;
+  return sv;
+}
 const SOUND_KEY = 'dingerverse-sound-v1';
 const deviceSound = () => { try { return JSON.parse(localStorage.getItem(SOUND_KEY)); } catch { return null; } };
 const PERK_ICON = { ball: '●', boom: '✸', mag: 'U', bat: '/', eye: '◎', fire: '▲', two: '2', jet: '»', plus: '+', moon: '☾', coin: '¢', card: '♠' };
@@ -39,7 +48,7 @@ class Game {
     this.hud = new Hud();
     this.shake = new Shake();
     this.slowmo = 1; this.stopT = 0;
-    this.save = load();
+    this.save = fixIds(load());
     this.batting = new Batting(this);
     this.ride = new Ride(this);
     this.mode = 'menu';
@@ -78,6 +87,8 @@ class Game {
     if (this.stadium?.planet === planet) return;
     this.batting.exit();
     this.snow?.dispose();
+    this.trails?.dispose();
+    if (this.stadium) disposeScene(this.stadium.scene); // free the old stadium's GPU memory
     this.stadium = buildStadium(planet);
     this.stadium.planet = planet;
     this.particles = new Particles(this.stadium.scene);
@@ -101,7 +112,7 @@ class Game {
       this.inputTarget()?.onDown(e.clientX, e.clientY);
     });
     c.addEventListener('pointermove', e => { if (e.pointerId === this.ptr) this.inputTarget()?.onMove(e.clientX, e.clientY); });
-    const up = e => { if (e.pointerId !== this.ptr) return; this.ptr = null; this.inputTarget()?.onUp(e.clientX, e.clientY); };
+    const up = e => { if (e.pointerId !== this.ptr) return; this.ptr = null; if (this.paused) return; /* a finger lifted during a pause must not swing */ this.inputTarget()?.onUp(e.clientX, e.clientY); };
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
     const tb = $('turboBtn');
     tb.addEventListener('pointerdown', e => { e.preventDefault(); try { tb.setPointerCapture(e.pointerId); } catch (_) {} if (this.mode === 'ride') this.ride.setTurbo(true); });
@@ -172,7 +183,7 @@ class Game {
   closeScreen() { this.screen(''); }
 
   menuMode(planet) {
-    this.mode = 'menu'; this.paused = false;
+    this.mode = 'menu'; this.paused = false; this.slowmo = 1; this.stopT = 0;
     this.hud.show(false);
     this.batting.exit(); this.ride.end?.();
     if (planet) this.setStadium(planet);
@@ -228,7 +239,7 @@ class Game {
 
   // Optional player name: shows on the jumbotron and in the announcer's big calls.
   // ---------- players: start / new / load / profile ----------
-  useSave(sv) { this.save = sv; this.run = null; this.applySettings(); carryInLink(); }
+  useSave(sv) { this.save = fixIds(sv); this.run = null; this.applySettings(); carryInLink(); }
   nameInput(value = '') {
     return `<input id="nameIn" class="namein" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="YOUR NAME" value="${esc(value)}">`;
   }
@@ -1060,7 +1071,8 @@ Game.prototype.beginBatting = function () {
   _begin.call(this);
 };
 
-window.addEventListener('error', e => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = 'Oops: ' + (e.message || 'error'); document.body.appendChild(d); setTimeout(() => d.remove(), 4000); });
+let lastErrAt = 0;
+window.addEventListener('error', e => { if (performance.now() - lastErrAt < 3000) return; lastErrAt = performance.now(); const d = document.createElement('div'); d.className = 'toast'; d.textContent = 'Oops: ' + (e.message || 'error'); document.body.appendChild(d); setTimeout(() => d.remove(), 4000); });
 // ---------- "play on your phone" QR (shown on computers only) ----------
 // The QR opens the game at the same address this page came from (the public site, or this Mac over home Wi-Fi).
 // Anywhere else (e.g. the claude.ai preview), it points at the public site.

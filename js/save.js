@@ -209,6 +209,7 @@ function sanitize(d) {
   out.owned = { crews: list(d.owned?.crews) || ['bone', 'iron'], bats: list(d.owned?.bats) || ['ash'], balls: list(d.owned?.balls) || ['std'] };
   const nums = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k]) => /^[a-z]{1,12}$/.test(k)).map(([k, v]) => [k, num(v)]));
   out.best = nums(d.best); out.minis = nums(d.minis);
+  out.miniWon = Object.fromEntries(Object.keys(nums(d.miniWon)).map(k => [k, true])); // first-win prizes stay claimed after an import
   const s = d.settings || {};
   out.settings = { music: s.music !== false, bighead: !!s.bighead, muted: !!s.muted, diff: ['rookie', 'pro', 'allstar'].includes(s.diff) ? s.diff : 'pro' };
   out.seenHelp = true;
