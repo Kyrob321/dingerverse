@@ -1,4 +1,5 @@
-// Synthesized audio: no files. SFX, crowd, per-planet music loop.
+// SFX and crowd are synthesized. Music is layered Suno loops (assets/music), with the old
+// synth sequencer kept as a fallback if they can't load.
 let ctx = null, master = null, sfxBus = null, musicBus = null, crowdGain = null;
 let muted = false, musicOn = true;
 let noiseBuf = null;
@@ -116,7 +117,137 @@ export function crowdRoar(level = 1, dur = 2.5) {
 }
 export function crowdLevel(v) { if (crowdGain) crowdGain.gain.setTargetAtTime(v, now(), 0.3); }
 
-// ---- music: step sequencer, one groove per planet ----
+// ---- music: layered Suno loops (assets/music, built by tools/music/build_loops.py) ----
+// Four instrumental layers at 125 BPM, all started on one clock, each looping at its own length
+// (8/12/20/28 bars), so the full mix only repeats every 840 bars (~27 min). The game turns
+// layers up and down; a per-planet "flavor" chain tints the whole music bus.
+const BEAT = 0.48; // s at 125 BPM
+const LAYERS = { stomp: 8, riff: 12, hook: 20, lead: 28 }; // bars
+const MIX = { stomp: 1, riff: 0.8, hook: 0.7, lead: 0.75 };
+const FLAVOR = { // lp: low-pass Hz, shelf: high-shelf dB, drive: 0-1 grit, wet/time/fb: echo
+  menu: { lp: 950, shelf: -2, drive: 0, wet: 0.1, time: BEAT * 0.75, fb: 0.25 },   // quiet, muffled
+  city: { lp: 20000, shelf: 0, drive: 0, wet: 0, time: BEAT / 2, fb: 0.2 },        // straight
+  moon: { lp: 2600, shelf: -2, drive: 0, wet: 0.3, time: BEAT, fb: 0.4 },         // muffled, spacey
+  lava: { lp: 9000, shelf: 1, drive: 0.6, wet: 0.06, time: BEAT / 2, fb: 0.15 },   // gritty
+  ice: { lp: 20000, shelf: 5, drive: 0, wet: 0.18, time: BEAT / 4, fb: 0.32 },     // bright, shimmery
+  void: { lp: 1700, shelf: -3, drive: 0.12, wet: 0.4, time: BEAT * 1.5, fb: 0.5 }, // dark, echoey
+};
+const M = { scene: 'menu', planet: 'city', ride: false, heat: 0, nuclear: false, paused: false, on: false, holiday: false };
+let loops = null, loadState = 'idle', fxIn = null, fxNodes = null, loopT0 = 0, bellTimer = null, bellT = 0;
+
+function buildFx() {
+  fxIn = ctx.createGain();
+  const clean = ctx.createGain(), dirty = ctx.createGain(), shaper = ctx.createWaveShaper();
+  const curve = new Float32Array(2048);
+  for (let i = 0; i < curve.length; i++) { const x = i / 1023.5 - 1; curve[i] = Math.tanh(4 * x) / Math.tanh(4) * 0.8; }
+  shaper.curve = curve; shaper.oversample = '2x';
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.7;
+  const shelf = ctx.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 5000;
+  const delay = ctx.createDelay(2), fb = ctx.createGain(), wet = ctx.createGain(), echoLp = ctx.createBiquadFilter();
+  echoLp.type = 'lowpass'; echoLp.frequency.value = 4500;
+  fxIn.connect(clean).connect(lp); fxIn.connect(shaper).connect(dirty).connect(lp);
+  lp.connect(shelf).connect(musicBus);
+  shelf.connect(delay).connect(echoLp).connect(fb).connect(delay);
+  echoLp.connect(wet).connect(musicBus);
+  fxNodes = { clean, dirty, lp, shelf, delay, fb, wet };
+}
+
+function wantedGains() {
+  const g = { stomp: 0, riff: 0, hook: 0, lead: 0 };
+  if (!M.on) return g;
+  if (M.scene === 'menu') { g.stomp = 0.55; return g; }            // menus: just the stomp, muffled
+  g.stomp = MIX.stomp;
+  if (M.ride) { g.hook = MIX.hook; g.lead = MIX.lead; }             // homer ride: soaring
+  else { g.riff = MIX.riff; if (M.heat >= 1) g.hook = MIX.hook * 0.85; } // at-bat: riff; hook joins on a streak
+  if (M.nuclear) Object.assign(g, MIX);                             // NUCLEAR: everything
+  return g;
+}
+
+function applyMix(fade = 0.35) {
+  if (!ctx || !fxNodes) return;
+  const t = now(), k = fade / 3;
+  if (loops) { const g = wantedGains(); for (const id in loops) loops[id].gain.gain.setTargetAtTime(g[id], t, k); }
+  const f = FLAVOR[M.scene === 'menu' ? 'menu' : M.planet] || FLAVOR.city, n = fxNodes;
+  const lp = M.paused ? Math.min(f.lp, 600) : f.lp; // TIMEOUT: muffled
+  n.lp.frequency.setTargetAtTime(lp, t, k * 2);
+  n.shelf.gain.setTargetAtTime(f.shelf, t, k * 2);
+  n.clean.gain.setTargetAtTime(1 - f.drive, t, k * 2);
+  n.dirty.gain.setTargetAtTime(f.drive * 1.1, t, k * 2);
+  n.wet.gain.setTargetAtTime(f.wet, t, k * 2);
+  n.fb.gain.setTargetAtTime(f.fb, t, k * 2);
+  n.delay.delayTime.setTargetAtTime(f.time, t, 0.05);
+}
+
+async function loadLoops() {
+  if (loadState !== 'idle') return;
+  loadState = 'loading';
+  buildFx();
+  try {
+    const bufs = await Promise.all(Object.keys(LAYERS).map(async id => {
+      const r = await fetch(`assets/music/${id}.m4a`);
+      if (!r.ok) throw new Error(id + ' ' + r.status);
+      return [id, await decode(await r.arrayBuffer())];
+    }));
+    loopT0 = now() + 0.15;
+    loops = {};
+    for (const [id, buf] of bufs) {
+      const src = ctx.createBufferSource(), gain = ctx.createGain();
+      src.buffer = buf; src.loop = true;
+      const want = LAYERS[id] * 4 * BEAT * buf.sampleRate;
+      // AAC decoders trim the encoder priming; if one doesn't, skip it so the loop stays bar-true
+      const lead = buf.length > want + 8 ? Math.min(2112 * buf.sampleRate / 48000, buf.length - want) : 0;
+      src.loopStart = lead / buf.sampleRate; src.loopEnd = (lead + want) / buf.sampleRate;
+      gain.gain.value = 0;
+      src.connect(gain).connect(fxIn);
+      src.start(loopT0, src.loopStart);
+      loops[id] = { src, gain };
+    }
+    loadState = 'ready';
+    legacyStop();
+    applyMix(1.2);
+  } catch (e) {
+    console.warn('music loops failed, using the synth music', e);
+    loadState = 'failed';
+    if (M.on) legacyPlay(M.scene === 'menu' ? 'menu' : M.planet);
+  }
+}
+function decode(ab) { return new Promise((ok, no) => { const p = ctx.decodeAudioData(ab, ok, no); if (p && p.then) p.then(ok, no); }); }
+
+// holiday edition: sleigh bells on the eighths, in time with the loops (synthesized, no file)
+function bellTick() {
+  if (!ctx || loadState !== 'ready') return;
+  const e8 = BEAT / 2;
+  if (bellT < now()) bellT = loopT0 + Math.ceil((now() - loopT0) / e8) * e8;
+  while (bellT < now() + 0.15) {
+    const i = Math.round((bellT - loopT0) / e8) % 8, w = bellT - now();
+    const on = M.on && M.holiday && !M.paused, lvl = M.scene === 'menu' ? 0.35 : 1;
+    if (on && w >= 0) {
+      const acc = i === 2 || i === 6 ? 1 : i % 2 ? 0.45 : 0.7; // backbeat shake
+      noise(0.05 + 0.08 * acc, { type: 'highpass', f: 6500, gain: 0.16 * acc * lvl, when: w, bus: fxIn });
+      for (let j = 0; j < 3; j++) tone(4200 + Math.random() * 2600, 0.09 + 0.1 * acc, { type: 'triangle', gain: 0.016 * acc * lvl, when: w + j * 0.012, bus: fxIn });
+    }
+    bellT += e8;
+  }
+}
+
+let wantedMusic = 'menu';
+export function playMusic(id) {
+  wantedMusic = id; M.on = true;
+  if (id === 'menu') { M.scene = 'menu'; M.ride = false; } else { M.scene = 'bat'; M.planet = FLAVOR[id] ? id : 'city'; M.ride = false; }
+  if (!ctx) return;
+  if (loadState === 'idle') loadLoops();
+  if (loadState === 'failed') legacyPlay(id);
+  applyMix();
+  if (!bellTimer) bellTimer = setInterval(bellTick, 50);
+}
+export function stopMusic() { M.on = false; legacyStop(); applyMix(0.15); }
+export function musicIntensity(v) { intensity = v; M.nuclear = v >= 2; applyMix(v >= 2 ? 0.2 : 0.6); }
+export function musicRide(on) { M.ride = !!on; applyMix(on ? 0.25 : 0.5); }
+export function musicHeat(n) { M.heat = n; applyMix(0.5); }
+export function musicPause(on) { M.paused = !!on; applyMix(0.3); }
+export function setHoliday(on) { M.holiday = !!on; }
+
+// ---- legacy music: the old synth step sequencer, used only if the Suno loops fail to load ----
 const GROOVES = {
   menu: { bpm: 124, root: 45, scale: [0, 3, 5, 7, 10], bass: [0, 0, 7, 0, 10, 0, 7, 5], lead: [12, -1, 15, -1, 17, 15, 12, -1, 10, -1, 12, -1, 7, -1, -1, -1] },
   city: { bpm: 132, root: 43, scale: [0, 2, 4, 7, 9], bass: [0, 0, 12, 0, 7, 0, 10, 12], lead: [12, 14, 16, -1, 19, -1, 16, 14, 12, -1, 9, -1, 7, -1, -1, -1] },
@@ -128,17 +259,13 @@ const GROOVES = {
 let seqTimer = null, step = 0, groove = null, nextT = 0, intensity = 1;
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
-let wantedMusic = 'menu';
-export function playMusic(id) {
-  wantedMusic = id;
-  if (!ctx) return;
+function legacyPlay(id) {
   groove = GROOVES[id] || GROOVES.menu;
   if (seqTimer) return;
   nextT = now() + 0.05; step = 0;
   seqTimer = setInterval(schedule, 25);
 }
-export function stopMusic() { clearInterval(seqTimer); seqTimer = null; }
-export function musicIntensity(v) { intensity = v; }
+function legacyStop() { clearInterval(seqTimer); seqTimer = null; }
 
 function schedule() {
   if (!ctx || !groove) return;
@@ -157,4 +284,9 @@ function schedule() {
     if (intensity > 1 && l >= 0) tone(mtof(groove.root + 24 + l), spb * 1.6, { type: 'square', gain: 0.07, when: w, bus: musicBus });
     nextT += spb; step++;
   }
+}
+
+// dev check (tests): what the music engine is doing right now
+export function musicDebug() {
+  return { loadState, ...M, ctx: ctx?.state, t0: loopT0, gains: loops ? Object.fromEntries(Object.entries(loops).map(([k, v]) => [k, +v.gain.gain.value.toFixed(3)])) : null, lp: fxNodes ? Math.round(fxNodes.lp.frequency.value) : null, legacy: !!seqTimer };
 }

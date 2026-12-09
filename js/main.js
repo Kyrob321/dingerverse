@@ -17,7 +17,9 @@ import { Particles, Shake } from './fx.js';
 import { load, save, reset as resetSave, storageOk, profiles, activeId, createProfile, switchProfile, renameProfile, deleteProfile, exportCode, exportAll, receiveCode, receiveLink, onSaved, hasProfile, cleanName, MAX_PROFILES } from './save.js';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 import { loadAll } from './assets.js';
-import { initAudio, sfx, playMusic, stopMusic, musicIntensity, setMuted, setMusic, crowdRoar } from './audio.js';
+import { initAudio, sfx, playMusic, stopMusic, musicIntensity, musicRide, musicHeat, musicPause, setHoliday, setMuted, setMusic, crowdRoar } from './audio.js';
+// Holiday edition: sleigh bells ride on the music. Turn off with the rest of the holiday edition (NOTES.md round 8).
+setHoliday(true);
 
 const $ = id => document.getElementById(id);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -176,7 +178,7 @@ class Game {
     this.hud.show(false);
     this.batting.exit(); this.ride.end?.();
     if (planet) this.setStadium(planet);
-    playMusic('menu'); musicIntensity(1);
+    playMusic('menu'); musicIntensity(1); musicPause(false);
   }
 
   title() {
@@ -435,11 +437,12 @@ class Game {
         <li>You get <b>${SWINGS} swings</b> a round. Every swing uses one, homer or not, and so does taking a strike. Taking a ball is free.</li>
         <li>The round ends when your swings run out. Make them count.</li>
         <li>3 homers in a row = <b>NUCLEAR</b>. Everything gets hotter.</li>
+        <li><b>Listen to the music:</b> it builds with you. The fuzz guitar kicks in at the plate, a homer streak adds the synth hook, rides bring the big lead, and NUCLEAR plays it all. Every planet has its own sound.</li>
         <li>Finish <b>challenge cards</b> for bonus feet.</li>
         <li>On a homer, <b>swipe up fast</b> to bat flip.</li>
         <li>Every pitcher throws a <b>fastball</b> and a slower <b>changeup</b>. Too hard or too easy? Change <b>DIFFICULTY</b> on the main menu.</li>
         <li>Your <b>PLAYER</b> button on the main menu shows your stats and lets you rename, switch players, start a new game, or get a <b>backup code</b> to move your save to another phone.</li>
-      </ol><p>Desktop: arrows aim, hold space and release to swing. In the ride: arrows steer, space is turbo.</p><p class="credit">3D models, characters and trail effects: Kenney (kenney.nl). Ball and bat textures: ambientCG.com. All CC0. Thank you!</p></div>
+      </ol><p>Desktop: arrows aim, hold space and release to swing. In the ride: arrows steer, space is turbo.</p><p class="credit">3D models, characters and trail effects: Kenney (kenney.nl). Ball and bat textures: ambientCG.com. All CC0. Music made with Suno (suno.com). Thank you!</p></div>
       <button class="btn hot" data-act="back">GOT IT</button>`, { back });
   }
 
@@ -640,7 +643,7 @@ class Game {
     this.refreshHud();
     this.hud.showCards(r.mode !== 'mini');
     this.hud.hint('DRAG TO AIM · RELEASE TO SWING');
-    playMusic(p.id); musicIntensity(1);
+    playMusic(p.id); musicIntensity(1); musicHeat(0);
     this.batting.enter(this.stadium.scene, this.batCfg());
     this.stadium.board(p.short, r.boss ? 'BOSS ROUND' : 'PLAY BALL');
   }
@@ -736,7 +739,7 @@ class Game {
       if (r.swings === 1) setTimeout(() => this.hud.callout('LAST SWING!', 'hot'), 500);
     }
     if (res.type === 'hr') {
-      r.homers++; r.streak++; r.heat++;
+      r.homers++; r.streak++; r.heat++; musicHeat(r.heat);
       this.save.homers++;
       const need = r.perks.has('fuse') ? 2 : 3;
       const hrEv = { type: 'hr', ev: res.res.ev, la: res.res.la, spray: res.res.spray, pitch: res.res.pitch, pitchMph: res.res.pitchMph, perfect: res.res.perfect, nuclear: r.nuclear };
@@ -752,6 +755,7 @@ class Game {
       // the ride is always the planet of the ballpark you're batting in
       const rp = this.stadium?.planet || this.planet();
       if (rp !== this.planet()) console.warn('ride planet', rp.id, 'differs from run planet', this.planet().id);
+      musicRide(true);
       this.ride.start(res.launch, { planet: rp, crew: r.crew, ball: r.ball, mods: () => this.mods(), onDone: (rr) => this.afterRide(rr) });
       return;
     }
@@ -765,7 +769,7 @@ class Game {
     }
     if (res.type === 'ball') return;
     // an out
-    r.outs--; r.streak = 0; r.heat = 0;
+    r.outs--; r.streak = 0; r.heat = 0; musicHeat(0);
     if (r.nuclear) { r.nuclear = false; this.hud.callout('COOLED OFF', 'meh'); musicIntensity(1); }
     this.refreshHud();
     if (r.swingsMax ? r.swings <= 0 : r.outs <= 0) this.endHalf();
@@ -773,7 +777,7 @@ class Game {
 
   afterRide(rr) {
     const r = this.run, sv = this.save;
-    this.ride.end();
+    this.ride.end(); musicRide(false);
     this.mode = 'bat';
     let total = rr.total;
     if (r.perks.has('twin') && r.lastPerfect) { const tw = Math.round(total * 0.5); total += tw; this.hud.callout(`TWIN DINGER +${fmt(tw)}`, 'hot'); }
@@ -794,7 +798,7 @@ class Game {
 
   pause() {
     if (this.mode === 'menu' || this.paused) return;
-    this.paused = true;
+    this.paused = true; musicPause(true);
     if (this.mode === 'ride') this.ride.setTurbo(false);
     const st = this.save.settings;
     this.screen(`<div class="spacer"></div><div class="h1">TIMEOUT</div>
@@ -812,7 +816,7 @@ class Game {
       quit: () => { this.paused = false; this.title(); },
     });
   }
-  resume() { this.paused = false; this.closeScreen(); this.clock.getDelta(); }
+  resume() { this.paused = false; musicPause(false); this.closeScreen(); this.clock.getDelta(); }
 
   // ---------- round end ----------
   endHalf() {
@@ -944,6 +948,7 @@ class Game {
       r.miniGoal = 10; r.outs = 1; r.outsMax = 1;
       this.batting.state = 'off';
       this.mode = 'ride'; this.flash('#ffffff');
+      playMusic(PLANETS[0].id); musicRide(true);
       this.ride.start({ vh: 58, vy: 6, y: 14, spray: 0, fenceFt: 400 }, { planet: PLANETS[0], crew, ball: r.ball, mods: () => this.mods(), onDone: (rr) => this.afterRide(rr) });
     }
     this.hud.showCards(false);

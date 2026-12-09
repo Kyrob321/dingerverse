@@ -65,3 +65,11 @@ The intro melody is "We Wish You a Merry Christmas", a traditional English carol
 Blender (https://www.blender.org, GPL) was used offline to prepare the models; nothing from Blender ships with the game.
 
 - Home-screen icon (game/icons/*.png): original art drawn in code for this game (game/tests/icon.js).
+
+## Music — made with Suno
+
+The four music layers (`game/assets/music/stomp|riff|hook|lead.m4a`) were generated with Suno (https://suno.com,
+model v6-mini, Free plan) on 2026-12-09 from text prompts written for this game, then cut into bar-locked
+loops by `tools/music/build_loops.py`. Free-plan Suno songs are for non-commercial use with attribution;
+Dingerverse is free and credits Suno in HOW TO PLAY. Song pages: stomp 02f71a0b, riff 1f49fc89,
+hook bb78a93d, lead d8837f2b (suno.com/song/<id>).
