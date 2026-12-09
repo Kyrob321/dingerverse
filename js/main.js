@@ -353,13 +353,26 @@ class Game {
       <button class="btn hot" data-act="yes">${yes}</button>
       <button class="btn" data-act="no">NO, KEEP IT</button>`, { yes: onYes, no: back });
   }
+  // Copy a player code. In-app browsers (apps that open links inside themselves) often block the
+  // Clipboard API or fake success, leaving the OLD clipboard behind, so try the classic copy first
+  // with an iOS-friendly selection, then the modern API. SHARE is the backup that always works.
   async copyCode(code) {
-    const t = $('codeOut'); t?.select();
     let ok = false;
-    try { await navigator.clipboard.writeText(code); ok = true; } catch { try { ok = document.execCommand('copy'); } catch { } }
-    this.hud.toast(ok ? 'COPIED!' : 'SELECTED · COPY IT BY HAND');
+    const ta = document.createElement('textarea');
+    ta.value = code; ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px';
+    document.body.appendChild(ta);
+    ta.focus(); ta.select(); ta.setSelectionRange(0, code.length);
+    try { ok = document.execCommand('copy'); } catch { }
+    ta.remove();
+    try { await navigator.clipboard.writeText(code); ok = true; } catch { }
+    const t = $('codeOut'); if (t && t.style.display !== 'none') { t.focus(); t.setSelectionRange(0, code.length); }
+    this.hud.toast(ok ? 'COPIED! IF PASTE SHOWS AN OLD CODE, USE SHARE' : 'TAP SHARE, OR HOLD THE CODE → COPY');
     return ok;
   }
+  async shareCode(code) {
+    try { await navigator.share({ text: code }); } catch (e) { if (e?.name !== 'AbortError') this.copyCode(code); }
+  }
+  shareBtn() { return navigator.share ? '<button class="btn" data-act="share">📤 SHARE CODE<small>Pick Copy, Notes or Messages</small></button>' : ''; }
   // Home-screen help. An icon that opens in Safari shares Safari's players; one opened "as a web app" gets its own separate save.
   homeScreenHelp(back) {
     const steps = `<li>In Safari, tap <b>Share</b> (or <b>•••</b> then Share).</li>
@@ -384,7 +397,7 @@ class Game {
       <p class="sub fine">Left “Open as Web App” on? Your players still come along the first time you open it, but after that the icon keeps its own separate save.</p>
       <textarea id="codeOut" class="code" readonly style="display:none">${code}</textarea>
       <button class="btn hot" data-act="back">GOT IT</button>
-      <button class="btn ghost small" data-act="copy">COPY ${esc(this.save.name)}'S CODE</button>`, { copy: () => this.copyCode(code), back });
+      <button class="btn ghost small" data-act="copy">COPY ${esc(this.save.name)}'S CODE</button>${navigator.share ? '<button class="btn ghost small" data-act="share">📤 SHARE CODE</button>' : ''}`, { copy: () => this.copyCode(code), share: () => this.shareCode(code), back });
     carryOn = true; carryInLink(); // Add to Home Screen from here takes the players along
   }
   // Toast + go for any loaded code
@@ -392,17 +405,20 @@ class Game {
     if (!r) { sfx.deny(); this.hud.toast('THAT CODE DID NOT WORK'); return false; }
     if (r.error === 'full') { sfx.deny(); this.hud.toast(`${MAX_PROFILES} PLAYERS MAX · DELETE ONE FIRST`); return false; }
     this.useSave(r.sv); sfx.fanfare();
-    this.hud.toast(r.how === 'new' ? `WELCOME BACK, ${r.sv.name}!` : r.how === 'updated' ? `${r.sv.name} IS UP TO DATE!` : `WELCOME BACK, ${r.sv.name}!`);
+    this.hud.toast(r.how === 'new' ? `WELCOME BACK, ${r.sv.name}!` : r.how === 'updated' ? `${r.sv.name} LOADED FROM THE CODE!` : `WELCOME BACK, ${r.sv.name}!`);
     return true;
   }
   backupScreen(back) {
     const code = exportCode();
     this.screen(`<div class="spacer"></div><div class="h1">BACKUP CODE</div>
       <p class="sub">Copy this code and keep it somewhere safe. On another phone or computer, go to <b>LOAD GAME → BACKUP CODE</b> and paste it to bring <b>${esc(this.save.name)}</b> over.</p>
-      <textarea id="codeOut" class="code" readonly>${code}</textarea>
+      <textarea id="codeOut" class="code" readonly onfocus="this.setSelectionRange(0, this.value.length)">${code}</textarea>
       <button class="btn hot" data-act="copy">COPY CODE</button>
+      ${this.shareBtn()}
+      <p class="sub fine">Paste shows an old code? This app blocked the copy. Use SHARE, or press and hold the code → Select All → Copy.</p>
       <button class="btn ghost small" data-act="back">◀ BACK</button>`, {
       copy: () => this.copyCode(code),
+      share: () => this.shareCode(code),
       back,
     });
   }

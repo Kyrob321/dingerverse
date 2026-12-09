@@ -150,13 +150,14 @@ export function exportAll() {
   return 'DVA-' + b64({ active: I.active, players });
 }
 // Add or update one player from code data; doesn't change who's active.
-function mergePlayer(d) {
+function mergePlayer(d, force = false) {
   const data = sanitize(d), I = index();
   const pid = typeof d.pid === 'string' && /^[a-z0-9]{4,24}$/.test(d.pid) ? d.pid : null;
   const here = pid && I.list.find(p => p.id === pid);
   if (here) {
     const local = I.active === pid && mem ? mem : get(slot(pid)) || {};
-    if (!(data.savedAt > (local.savedAt || 0))) return { id: pid, how: 'same' };
+    if (!force && !(data.savedAt > (local.savedAt || 0))) return { id: pid, how: 'same' };
+    if (force && JSON.stringify(sanitize(local)) === JSON.stringify(data)) return { id: pid, how: 'same' };
     const sv = deepMerge(fresh(), data);
     sv.name = uniqueName(cleanName(d.name) || here.name, pid);
     set(slot(pid), sv); here.name = sv.name; set(INDEX, I);
@@ -173,7 +174,7 @@ function mergePlayer(d) {
 // Same player already here: the newer save wins, and they become the active player.
 export function receiveCode(code) {
   const d = parseCode(code); if (!d) return null;
-  const r = mergePlayer(d);
+  const r = mergePlayer(d, true); // pasted on purpose: load it, even if this copy was saved more recently
   return r.error ? r : { sv: switchProfile(r.id), how: r.how };
 }
 export const importCode = code => receiveCode(code)?.sv || null;

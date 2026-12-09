@@ -11,12 +11,12 @@ export function initAudio() {
   try {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
   } catch { return; }
-  master = ctx.createGain(); master.gain.value = muted ? 0 : 0.9; // the saved Sound setting, set before the first tap
+  master = ctx.createGain(); master.gain.value = 0.9;
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -14; comp.ratio.value = 6;
   master.connect(comp).connect(ctx.destination);
-  sfxBus = ctx.createGain(); sfxBus.connect(master);
-  musicBus = ctx.createGain(); musicBus.gain.value = musicOn ? 0.32 : 0; musicBus.connect(master); // saved Music setting
+  sfxBus = ctx.createGain(); sfxBus.gain.value = muted ? 0 : 1; sfxBus.connect(master); // SOUND chip: effects + crowd
+  musicBus = ctx.createGain(); musicBus.gain.value = musicOn ? MUSIC_VOL : 0; musicBus.connect(master); // MUSIC chip, on its own
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -25,8 +25,9 @@ export function initAudio() {
   playMusic(wantedMusic);
 }
 
-export function setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : 0.9; if (m) speechSynthesis?.cancel?.(); }
-export function setMusic(on) { musicOn = on; if (musicBus) musicBus.gain.value = on ? 0.32 : 0; }
+const MUSIC_VOL = 0.7;
+export function setMuted(m) { muted = m; if (sfxBus) sfxBus.gain.value = m ? 0 : 1; if (m) speechSynthesis?.cancel?.(); }
+export function setMusic(on) { musicOn = on; if (musicBus) musicBus.gain.value = on ? MUSIC_VOL : 0; }
 export const isMuted = () => muted;
 
 function now() { return ctx.currentTime; }
@@ -104,7 +105,7 @@ export const sfx = {
 function startCrowd() {
   const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
   const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 0.5;
-  crowdGain = ctx.createGain(); crowdGain.gain.value = 0.03;
+  crowdGain = ctx.createGain(); crowdGain.gain.value = 0.012;
   s.connect(f).connect(crowdGain).connect(sfxBus); s.start();
 }
 export function crowdRoar(level = 1, dur = 2.5) {
@@ -112,8 +113,8 @@ export function crowdRoar(level = 1, dur = 2.5) {
   const t = now();
   crowdGain.gain.cancelScheduledValues(t);
   crowdGain.gain.setValueAtTime(crowdGain.gain.value, t);
-  crowdGain.gain.linearRampToValueAtTime(0.03 + 0.35 * level, t + 0.25);
-  crowdGain.gain.exponentialRampToValueAtTime(0.03, t + dur);
+  crowdGain.gain.linearRampToValueAtTime(0.012 + 0.35 * level, t + 0.25);
+  crowdGain.gain.exponentialRampToValueAtTime(0.012, t + dur);
 }
 export function crowdLevel(v) { if (crowdGain) crowdGain.gain.setTargetAtTime(v, now(), 0.3); }
 
@@ -125,7 +126,7 @@ const BEAT = 0.48; // s at 125 BPM
 const LAYERS = { stomp: 8, riff: 12, hook: 20, lead: 28 }; // bars
 const MIX = { stomp: 1, riff: 0.8, hook: 0.7, lead: 0.75 };
 const FLAVOR = { // lp: low-pass Hz, shelf: high-shelf dB, drive: 0-1 grit, wet/time/fb: echo
-  menu: { lp: 950, shelf: -2, drive: 0, wet: 0.1, time: BEAT * 0.75, fb: 0.25 },   // quiet, muffled
+  menu: { lp: 4200, shelf: -1, drive: 0, wet: 0.08, time: BEAT * 0.75, fb: 0.25 },  // a little softer than play
   city: { lp: 20000, shelf: 0, drive: 0, wet: 0, time: BEAT / 2, fb: 0.2 },        // straight
   moon: { lp: 2600, shelf: -2, drive: 0, wet: 0.3, time: BEAT, fb: 0.4 },         // muffled, spacey
   lava: { lp: 9000, shelf: 1, drive: 0.6, wet: 0.06, time: BEAT / 2, fb: 0.15 },   // gritty
@@ -155,7 +156,7 @@ function buildFx() {
 function wantedGains() {
   const g = { stomp: 0, riff: 0, hook: 0, lead: 0 };
   if (!M.on) return g;
-  if (M.scene === 'menu') { g.stomp = 0.55; return g; }            // menus: just the stomp, muffled
+  if (M.scene === 'menu') { g.stomp = 0.85; g.hook = 0.45; return g; } // menus: stomp + a soft hook
   g.stomp = MIX.stomp;
   if (M.ride) { g.hook = MIX.hook; g.lead = MIX.lead; }             // homer ride: soaring
   else { g.riff = MIX.riff; if (M.heat >= 1) g.hook = MIX.hook * 0.85; } // at-bat: riff; hook joins on a streak
@@ -223,8 +224,7 @@ function bellTick() {
     const on = M.on && M.holiday && !M.paused, lvl = M.scene === 'menu' ? 0.35 : 1;
     if (on && w >= 0) {
       const acc = i === 2 || i === 6 ? 1 : i % 2 ? 0.45 : 0.7; // backbeat shake
-      noise(0.05 + 0.08 * acc, { type: 'highpass', f: 6500, gain: 0.16 * acc * lvl, when: w, bus: fxIn });
-      for (let j = 0; j < 3; j++) tone(4200 + Math.random() * 2600, 0.09 + 0.1 * acc, { type: 'triangle', gain: 0.016 * acc * lvl, when: w + j * 0.012, bus: fxIn });
+      for (let j = 0; j < 3; j++) tone(2600 + Math.random() * 2200, 0.06 + 0.08 * acc, { type: 'sine', gain: 0.022 * acc * lvl, when: w + j * 0.014, bus: fxIn });
     }
     bellT += e8;
   }
@@ -288,5 +288,5 @@ function schedule() {
 
 // dev check (tests): what the music engine is doing right now
 export function musicDebug() {
-  return { loadState, ...M, ctx: ctx?.state, t0: loopT0, gains: loops ? Object.fromEntries(Object.entries(loops).map(([k, v]) => [k, +v.gain.gain.value.toFixed(3)])) : null, lp: fxNodes ? Math.round(fxNodes.lp.frequency.value) : null, legacy: !!seqTimer };
+  return { loadState, ...M, ctx: ctx?.state, t0: loopT0, gains: loops ? Object.fromEntries(Object.entries(loops).map(([k, v]) => [k, +v.gain.gain.value.toFixed(3)])) : null, lp: fxNodes ? Math.round(fxNodes.lp.frequency.value) : null, legacy: !!seqTimer, musicBus: musicBus ? musicBus.gain.value : null, sfxBus: sfxBus ? sfxBus.gain.value : null };
 }
