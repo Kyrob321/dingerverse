@@ -1,14 +1,14 @@
 // Batting: pitches, the aim-and-release swing, contact model, batted-ball flight.
 import * as THREE from 'three';
-import { PITCHES, CALLS, DIFFS, PLANETS } from './data.js';
-import { buildBatter, buildPitcher, setBatterPose, setPitcherPose, play as playClip, tick as tickChar } from './blocky.js';
-import { FT, dirFromSpray, fenceFeet } from './stadium.js';
-import { part, toon } from './toon.js';
-import { makeBall, setBomb } from './balls.js';
-import { SwingRibbon } from './bats.js';
-import { sfx, crowdRoar } from './audio.js';
-import { vibrate } from './fx.js';
-import { rideStartState, rideFov, rideCamOffset } from './ride.js';
+import { PITCHES, CALLS, DIFFS, PLANETS } from './data.js?v=20261209105635';
+import { buildBatter, buildPitcher, setBatterPose, setPitcherPose, play as playClip, tick as tickChar } from './blocky.js?v=20261209105635';
+import { FT, dirFromSpray, fenceFeet } from './stadium.js?v=20261209105635';
+import { part, toon } from './toon.js?v=20261209105635';
+import { makeBall, setBomb } from './balls.js?v=20261209105635';
+import { SwingRibbon } from './bats.js?v=20261209105635';
+import { sfx, crowdRoar } from './audio.js?v=20261209105635';
+import { vibrate } from './fx.js?v=20261209105635';
+import { rideStartState, rideFov, rideCamOffset } from './ride.js?v=20261209105635';
 
 const ZONE = { x0: -0.24, x1: 0.24, y0: 0.5, y1: 1.08 };
 const RELEASE = new THREE.Vector3(-0.45, 1.85, -16.9);

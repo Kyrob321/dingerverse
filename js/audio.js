@@ -185,7 +185,7 @@ async function loadLoops() {
   buildFx();
   try {
     const bufs = await Promise.all(Object.keys(LAYERS).map(async id => {
-      const r = await fetch(`assets/music/${id}.m4a`);
+      const r = await fetch(`assets/music/${id}.m4a?v=20261209105635`);
       if (!r.ok) throw new Error(id + ' ' + r.status);
       return [id, await decode(await r.arrayBuffer())];
     }));

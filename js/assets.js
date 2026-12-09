@@ -1,7 +1,7 @@
 // Loads the Blender-built CC0 model libraries (Kenney packs) and hands out toon-styled clones.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { OUTLINE } from './toon.js';
+import { OUTLINE } from './toon.js?v=20261209105635';
 
 const loader = new GLTFLoader();
 // Models ship as base64 text (*.glb.txt): the artifact host serves text but not .glb. Decode, then parse.

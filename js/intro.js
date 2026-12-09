@@ -1,6 +1,6 @@
 // Christmas intro: a firework rocket goes up, explodes, and its sparks fly together to spell the greeting.
 // Plain 2D canvas over everything; tap to skip ahead, tap again (or wait) to start the game.
-import { sfx } from './audio.js';
+import { sfx } from './audio.js?v=20261209105635';
 
 const COLS = ['#ff2d4d', '#ff5a1f', '#ffd23d', '#ffffff', '#2bd96b', '#7ef9ff'];
 const rnd = (a, b) => a + Math.random() * (b - a);

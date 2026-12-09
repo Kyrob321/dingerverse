@@ -1,23 +1,23 @@
 // DINGERVERSE — engine, game flow and menus.
 import * as THREE from 'three';
-import { TITLE, PLANETS, CREWS, PERKS, CHALLENGES, BATS, BALLS, CALLS, DIFFS, DIFF_ORDER, PITCHES } from './data.js';
-import { Trails, ballThumb, mountPreview, preloadBalls } from './balls.js';
-import { batThumb, mountBatPreview, preloadBats } from './bats.js';
-import { crewThumb, mountCrewPreview, preloadCrews } from './crews.js';
-import { playIntro } from './intro.js';
-import { xmasMenu } from './xmas.js';
-import { Snow } from './snow.js';
+import { TITLE, PLANETS, CREWS, PERKS, CHALLENGES, BATS, BALLS, CALLS, DIFFS, DIFF_ORDER, PITCHES } from './data.js?v=20261209105635';
+import { Trails, ballThumb, mountPreview, preloadBalls } from './balls.js?v=20261209105635';
+import { batThumb, mountBatPreview, preloadBats } from './bats.js?v=20261209105635';
+import { crewThumb, mountCrewPreview, preloadCrews } from './crews.js?v=20261209105635';
+import { playIntro } from './intro.js?v=20261209105635';
+import { xmasMenu } from './xmas.js?v=20261209105635';
+import { Snow } from './snow.js?v=20261209105635';
 // holiday logo: Santa hat on DINGER, a ribbon under it
 const XMAS_LOGO = '<div class="logo xmas"><span class="l1"><i class="hat"></i>DINGER</span><span class="l2">VERSE</span><br><small>THE HOME RUN DERBY THAT LEFT THE PLANET</small><div class="holiday">★ HOLIDAY EDITION ★</div></div>';
-import { buildStadium } from './stadium.js';
-import { Batting } from './batting.js';
-import { Ride } from './ride.js';
-import { Hud } from './hud.js';
-import { Particles, Shake } from './fx.js';
-import { load, save, reset as resetSave, storageOk, profiles, activeId, createProfile, switchProfile, renameProfile, deleteProfile, exportCode, exportAll, receiveCode, receiveLink, onSaved, hasProfile, cleanName, MAX_PROFILES } from './save.js';
+import { buildStadium } from './stadium.js?v=20261209105635';
+import { Batting } from './batting.js?v=20261209105635';
+import { Ride } from './ride.js?v=20261209105635';
+import { Hud } from './hud.js?v=20261209105635';
+import { Particles, Shake } from './fx.js?v=20261209105635';
+import { load, save, reset as resetSave, storageOk, profiles, activeId, createProfile, switchProfile, renameProfile, deleteProfile, exportCode, exportAll, receiveCode, receiveLink, onSaved, hasProfile, cleanName, MAX_PROFILES } from './save.js?v=20261209105635';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-import { loadAll } from './assets.js';
-import { initAudio, sfx, playMusic, stopMusic, musicIntensity, musicRide, musicHeat, musicPause, setHoliday, setMuted, setMusic, crowdRoar } from './audio.js';
+import { loadAll } from './assets.js?v=20261209105635';
+import { initAudio, sfx, playMusic, stopMusic, musicIntensity, musicRide, musicHeat, musicPause, setHoliday, setMuted, setMusic, crowdRoar } from './audio.js?v=20261209105635';
 // Holiday edition: sleigh bells ride on the music. Turn off with the rest of the holiday edition (NOTES.md round 8).
 setHoliday(true);
 
@@ -1080,6 +1080,24 @@ Game.prototype.beginBatting = function () {
   }
   _begin.call(this);
 };
+
+// ---------- stay up to date ----------
+// Some apps open links in their own browser and keep a cached copy of the game for days. tools/build_site.sh stamps
+// BUILD and version.json on every deploy (and versions every script URL); if the live version is newer, reload
+// onto a fresh URL. Only on a menu (never mid-round), at most once per version per session.
+const BUILD = '20261209105635';
+async function checkForUpdate() {
+  if (BUILD === 'dev' || document.hidden || window.game?.mode !== 'menu') return;
+  try {
+    const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).v;
+    if (!v || v === BUILD || sessionStorage.getItem('dv-upd') === v) return;
+    sessionStorage.setItem('dv-upd', v);
+    const u = new URL(location.href); u.searchParams.set('v', v);
+    location.replace(u.href);
+  } catch { }
+}
+setTimeout(checkForUpdate, 4000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
 
 window.addEventListener('error', e => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = 'Oops: ' + (e.message || 'error'); document.body.appendChild(d); setTimeout(() => d.remove(), 4000); });
 // ---------- "play on your phone" QR (shown on computers only) ----------

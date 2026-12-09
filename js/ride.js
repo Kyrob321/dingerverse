@@ -1,13 +1,13 @@
 // RIDE THE HOMER: after a homer clears the fence, you steer the ball through the planet.
 import * as THREE from 'three';
-import { makeBall, Trails } from './balls.js';
-import { part, toon, outline, skyTex, starField, windowTex, labelTex, shade, grassTex, lavaTex } from './toon.js';
-import { mulberry, FT } from './stadium.js';
-import { sfx, crowdLevel } from './audio.js';
-import { CALLS } from './data.js';
-import { Particles, vibrate } from './fx.js';
-import * as A from './assets.js';
-import { Snow } from './snow.js';
+import { makeBall, Trails } from './balls.js?v=20261209105635';
+import { part, toon, outline, skyTex, starField, windowTex, labelTex, shade, grassTex, lavaTex } from './toon.js?v=20261209105635';
+import { mulberry, FT } from './stadium.js?v=20261209105635';
+import { sfx, crowdLevel } from './audio.js?v=20261209105635';
+import { CALLS } from './data.js?v=20261209105635';
+import { Particles, vibrate } from './fx.js?v=20261209105635';
+import * as A from './assets.js?v=20261209105635';
+import { Snow } from './snow.js?v=20261209105635';
 
 const CHUNK = 70;
 const AHEAD = 7;

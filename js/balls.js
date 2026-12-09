@@ -1,7 +1,7 @@
 // Locker-room ball skins. Surface textures are ambientCG (CC0); trail sprites are Kenney's Particle Pack (CC0).
 // makeBall() builds the mesh (used for the pitch, the batted ball and the ride); Trails draws each ball's trail.
 import * as THREE from 'three';
-import { ballTex } from './toon.js';
+import { ballTex } from './toon.js?v=20261209105635';
 
 const BASE = 'assets/balls/';
 const loader = new THREE.TextureLoader();
