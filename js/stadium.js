@@ -1,8 +1,8 @@
 // Builds a ballpark scene for a planet. Plate at origin, centre field toward −Z. 1 unit = 1 metre.
 import * as THREE from 'three';
-import { part, toon, skyTex, starField, grassTex, shade, windowTex, labelTex, canvasTex, outline } from './toon.js?v=20261209105635';
-import { buildCrowd, animateCrowd } from './chars.js?v=20261209105635';
-import * as A from './assets.js?v=20261209105635';
+import { part, toon, skyTex, starField, grassTex, shade, windowTex, labelTex, canvasTex, outline } from './toon.js?v=20261209115252';
+import { buildCrowd, animateCrowd } from './chars.js?v=20261209115252';
+import * as A from './assets.js?v=20261209115252';
 
 export const FT = 0.3048;
 export const dirFromSpray = (deg) => { const r = deg * Math.PI / 180; return new THREE.Vector3(Math.sin(r), 0, -Math.cos(r)); };

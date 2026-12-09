@@ -1,10 +1,10 @@
 // Batter + pitcher built on Kenney's CC0 "Blocky Characters" (node-rigged: legs, torso, arms, head).
 // Swing and pitching motions are procedural on those joints; idle / reactions use the pack's own clips.
 import * as THREE from 'three';
-import { character } from './assets.js?v=20261209105635';
-import { makeBat } from './bats.js?v=20261209105635';
-import { part } from './toon.js?v=20261209105635';
-import { dressCrew } from './gear.js?v=20261209105635';
+import { character } from './assets.js?v=20261209115252';
+import { makeBat } from './bats.js?v=20261209115252';
+import { part } from './toon.js?v=20261209115252';
+import { dressCrew } from './gear.js?v=20261209115252';
 
 const lerp = THREE.MathUtils.lerp;
 const ease = t => t < 1 ? 1 - Math.pow(1 - t, 3) : 1;

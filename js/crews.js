@@ -1,12 +1,12 @@
 // Locker-room crew previews: the crew's slugger on a diamond-plate turntable (ambientCG, CC0), taking practice
 // swings with the equipped bat inside their aura. Shares the ball preview's renderer.
 import * as THREE from 'three';
-import { previewer, Trails, PREVIEW_BOOST, tex, glowTex, ballsReady } from './balls.js?v=20261209105635';
-import { SwingRibbon } from './bats.js?v=20261209105635';
-import { buildBatter, setBatterPose, setHeroPose, snapPose, blendPose } from './blocky.js?v=20261209105635';
-import { CREW_SPRITES } from './gear.js?v=20261209105635';
-import { BATS } from './data.js?v=20261209105635';
-import { skinReady } from './assets.js?v=20261209105635';
+import { previewer, Trails, PREVIEW_BOOST, tex, glowTex, ballsReady } from './balls.js?v=20261209115252';
+import { SwingRibbon } from './bats.js?v=20261209115252';
+import { buildBatter, setBatterPose, setHeroPose, snapPose, blendPose } from './blocky.js?v=20261209115252';
+import { CREW_SPRITES } from './gear.js?v=20261209115252';
+import { BATS } from './data.js?v=20261209115252';
+import { skinReady } from './assets.js?v=20261209115252';
 
 const W = 240, H = 320; // hero canvas size (portrait)
 let CV = null;

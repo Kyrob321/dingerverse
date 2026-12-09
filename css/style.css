@@ -294,3 +294,17 @@ textarea.code { display: block; width: 100%; height: 110px; margin: 14px 0; padd
 .rm-steps em { color: var(--paper); opacity: .6; font-style: normal; font-weight: 900; }
 .sub.goal { font-size: 16px; line-height: 1.3; margin: 4px 0; }
 .sub.goal .fine { font-size: 13px; opacity: .8; }
+
+/* VOLUME page */
+.volh { font: 15px var(--slam); color: var(--sun); margin: 4px 0 -6px; text-shadow: 2px 2px 0 var(--ink); }
+.panel.vol { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; }
+.volrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 1.2fr) 48px; align-items: center; gap: 10px; }
+.vname { font: 14px var(--slam); line-height: 1.1; }
+.vname small { display: block; font: 600 13px var(--cond); color: #5b5468; margin-top: 2px; }
+.volrow b { font: 900 italic 18px var(--cond); text-align: right; }
+.volwarn { color: var(--sun); }
+.volrow input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 34px; background: transparent; touch-action: pan-y; }
+.volrow input[type=range]::-webkit-slider-runnable-track { height: 10px; background: linear-gradient(90deg, var(--hot) var(--p, 66%), var(--ink) var(--p, 66%)); border: 2px solid var(--ink); transform: skew(-8deg); }
+.volrow input[type=range]::-moz-range-track { height: 10px; background: linear-gradient(90deg, var(--hot) var(--p, 66%), var(--ink) var(--p, 66%)); border: 2px solid var(--ink); }
+.volrow input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11px; border-radius: 50%; background: var(--sun); border: 4px solid var(--ink); box-shadow: 2px 2px 0 var(--hot); }
+.volrow input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--sun); border: 4px solid var(--ink); }

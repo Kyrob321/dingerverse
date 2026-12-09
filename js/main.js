@@ -1,23 +1,23 @@
 // DINGERVERSE — engine, game flow and menus.
 import * as THREE from 'three';
-import { TITLE, PLANETS, CREWS, PERKS, CHALLENGES, BATS, BALLS, CALLS, DIFFS, DIFF_ORDER, PITCHES } from './data.js?v=20261209105635';
-import { Trails, ballThumb, mountPreview, preloadBalls } from './balls.js?v=20261209105635';
-import { batThumb, mountBatPreview, preloadBats } from './bats.js?v=20261209105635';
-import { crewThumb, mountCrewPreview, preloadCrews } from './crews.js?v=20261209105635';
-import { playIntro } from './intro.js?v=20261209105635';
-import { xmasMenu } from './xmas.js?v=20261209105635';
-import { Snow } from './snow.js?v=20261209105635';
+import { TITLE, PLANETS, CREWS, PERKS, CHALLENGES, BATS, BALLS, CALLS, DIFFS, DIFF_ORDER, PITCHES } from './data.js?v=20261209115252';
+import { Trails, ballThumb, mountPreview, preloadBalls } from './balls.js?v=20261209115252';
+import { batThumb, mountBatPreview, preloadBats } from './bats.js?v=20261209115252';
+import { crewThumb, mountCrewPreview, preloadCrews } from './crews.js?v=20261209115252';
+import { playIntro } from './intro.js?v=20261209115252';
+import { xmasMenu } from './xmas.js?v=20261209115252';
+import { Snow } from './snow.js?v=20261209115252';
 // holiday logo: Santa hat on DINGER, a ribbon under it
 const XMAS_LOGO = '<div class="logo xmas"><span class="l1"><i class="hat"></i>DINGER</span><span class="l2">VERSE</span><br><small>THE HOME RUN DERBY THAT LEFT THE PLANET</small><div class="holiday">★ HOLIDAY EDITION ★</div></div>';
-import { buildStadium } from './stadium.js?v=20261209105635';
-import { Batting } from './batting.js?v=20261209105635';
-import { Ride } from './ride.js?v=20261209105635';
-import { Hud } from './hud.js?v=20261209105635';
-import { Particles, Shake } from './fx.js?v=20261209105635';
-import { load, save, reset as resetSave, storageOk, profiles, activeId, createProfile, switchProfile, renameProfile, deleteProfile, exportCode, exportAll, receiveCode, receiveLink, onSaved, hasProfile, cleanName, MAX_PROFILES } from './save.js?v=20261209105635';
+import { buildStadium } from './stadium.js?v=20261209115252';
+import { Batting } from './batting.js?v=20261209115252';
+import { Ride } from './ride.js?v=20261209115252';
+import { Hud } from './hud.js?v=20261209115252';
+import { Particles, Shake } from './fx.js?v=20261209115252';
+import { load, save, reset as resetSave, storageOk, profiles, activeId, createProfile, switchProfile, renameProfile, deleteProfile, exportCode, exportAll, receiveCode, receiveLink, onSaved, hasProfile, cleanName, MAX_PROFILES } from './save.js?v=20261209115252';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-import { loadAll } from './assets.js?v=20261209105635';
-import { initAudio, sfx, playMusic, stopMusic, musicIntensity, musicRide, musicHeat, musicPause, setHoliday, setMuted, setMusic, crowdRoar } from './audio.js?v=20261209105635';
+import { loadAll } from './assets.js?v=20261209115252';
+import { initAudio, sfx, playMusic, stopMusic, musicIntensity, musicRide, musicHeat, musicPause, setHoliday, setMuted, setMusic, crowdRoar, setVolumes, getVolumes, volumeSample, VOL_DEFAULT, isHoliday } from './audio.js?v=20261209115252';
 // Holiday edition: sleigh bells ride on the music. Turn off with the rest of the holiday edition (NOTES.md round 8).
 setHoliday(true);
 
@@ -29,6 +29,13 @@ const fmt = n => Math.round(n).toLocaleString();
 const SWINGS = 12;
 const SOUND_KEY = 'dingerverse-sound-v1';
 const deviceSound = () => { try { return JSON.parse(localStorage.getItem(SOUND_KEY)); } catch { return null; } };
+// VOLUME page levels, kept for this device like SOUND / MUSIC
+const VOL_KEY = 'dingerverse-volume-v1';
+const deviceVol = () => { try { return JSON.parse(localStorage.getItem(VOL_KEY)) || {}; } catch { return {}; } };
+const VOL_ROWS = [
+  ['MUSIC', [['music', 'ALL MUSIC', 'The whole soundtrack'], ['stomp', 'DRUMS & CLAPS', 'The stomp and the “hey!” shouts'], ['riff', 'FUZZ GUITAR', 'Kicks in at the plate'], ['hook', 'SYNTH HOOK', 'Menus and homer streaks'], ['lead', 'BIG LEAD', 'Homer rides and NUCLEAR'], ['bells', 'SLEIGH BELLS', 'Holiday edition', 'holiday']]],
+  ['SOUND', [['sfx', 'GAME SOUNDS', 'Bat cracks, smashes, coins, booms'], ['crowd', 'CROWD', 'The stadium roar'], ['ui', 'MENU CLICKS', 'Buttons and buying']]],
+];
 const PERK_ICON = { ball: '●', boom: '✸', mag: 'U', bat: '/', eye: '◎', fire: '▲', two: '2', jet: '»', plus: '+', moon: '☾', coin: '¢', card: '♠' };
 
 class Game {
@@ -63,6 +70,7 @@ class Game {
     const s = this.save.settings, d = deviceSound();
     if (d) { s.muted = !!d.muted; s.music = d.music !== false; }
     setMuted(s.muted); setMusic(s.music);
+    setVolumes(deviceVol());
   }
   soundChanged() {
     const s = this.save.settings;
@@ -203,13 +211,16 @@ class Game {
       <div class="chips">
         <button class="chip ${st.muted ? '' : 'on'}" data-act="set:muted">SOUND</button>
         <button class="chip ${st.music ? 'on' : ''}" data-act="set:music">MUSIC</button>
+        <button class="chip" data-act="vol" aria-label="Volume">🔊 VOLUME</button>
         <button class="chip on" data-act="set:diff">DIFFICULTY: ${(DIFFS[st.diff] || DIFFS.pro).name}</button>
         <button class="chip ${st.bighead ? 'on' : ''}" data-act="set:bighead">BIG HEADS</button>
         <button class="chip" data-act="help">HOW TO PLAY</button>
+        <button class="chip" data-act="upd">🔄 UPDATE</button>
         ${matchMedia('(pointer: coarse)').matches ? '' : '<button class="chip" data-act="phone">PLAY ON PHONE</button>'}
         <button class="chip on" data-act="profile">PLAYER: ${esc(sv.name || '?')}</button>
       </div>`, {
       profile: () => this.profileScreen(),
+      vol: () => this.volumeScreen(() => this.title()),
       phone: () => this.phoneQr(),
       run: () => this.firstTime(() => this.crewPick(crew => this.startRun(crew))),
       quick: () => this.firstTime(() => this.planetPick('QUICK DERBY', p => this.crewPick(crew => this.startQuick(p, crew)))),
@@ -217,6 +228,7 @@ class Game {
       minis: () => this.minisMenu(),
       locker: () => { this._pv = {}; this.locker('crews'); },
       help: () => this.help(() => this.title()),
+      upd: () => this.updateGame(),
       set: (k) => {
         if (k === 'diff') { this.cycleDiff(); this.title(); return; }
         if (k === 'muted') st.muted = !st.muted; else st[k] = !st[k];
@@ -226,6 +238,35 @@ class Game {
         this.title();
       },
     }, false);
+  }
+
+  // UPDATE button. Players live in this device's localStorage, so replacing the game files never touches them.
+  // Inside Homebase the Arcade holds a saved copy of the game, so ask it to fetch the newest one; elsewhere just reload onto the live build.
+  async updateGame() {
+    const say = (m) => this.hud.toast(m);
+    if (window.top !== window && location.pathname.includes('/homebase/')) {
+      const MSG = { current: 'YOU HAVE THE NEWEST VERSION', behind: 'NEWER BUILD IS OUT · HOMEBASE GETS IT WITHIN THE HOUR', offline: 'GO ONLINE TO UPDATE' };
+      let t;
+      const on = (ev) => {
+        if (ev.origin !== location.origin || ev.data?.hb !== 'update-result') return;
+        clearTimeout(t); removeEventListener('message', on);
+        say(MSG[ev.data.status] || 'UPDATING…');
+      };
+      addEventListener('message', on);
+      t = setTimeout(() => { removeEventListener('message', on); say('CAN\'T REACH HOMEBASE · TRY AGAIN'); }, 25000);
+      say('CHECKING FOR UPDATES…');
+      parent.postMessage({ hb: 'update', id: 'dingerverse' }, location.origin);
+      return;
+    }
+    say('CHECKING FOR UPDATES…');
+    try {
+      const v = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).v;
+      if (!v || v === BUILD || BUILD === 'dev') return say('YOU HAVE THE NEWEST VERSION');
+      say('UPDATING…');
+      sessionStorage.setItem('dv-upd', v);
+      const u = new URL(location.href); u.searchParams.set('v', v);
+      setTimeout(() => location.replace(u.href), 600);
+    } catch { say('GO ONLINE TO UPDATE'); }
   }
 
   // Optional player name: shows on the jumbotron and in the announcer's big calls.
@@ -440,6 +481,41 @@ class Game {
       back,
     });
   }
+  // VOLUME: a slider for every part of the music and sound. Saved for this device.
+  volumeScreen(back) {
+    const st = this.save.settings, v = getVolumes();
+    const pct = x => Math.round(x * 100);
+    const row = ([id, name, note, only]) => only === 'holiday' && !isHoliday() ? '' : `
+      <label class="volrow"><span class="vname">${name}<small>${note}</small></span>
+        <input type="range" min="0" max="150" step="5" value="${pct(v[id])}" style="--p:${pct(v[id]) / 1.5}%" data-vol="${id}" aria-label="${name} volume">
+        <b id="vp-${id}">${pct(v[id])}%</b></label>`;
+    const off = (st.muted ? ['SOUND'] : []).concat(st.music ? [] : ['MUSIC']);
+    this.screen(`<button class="btn ghost back" data-act="back" style="width:auto">◀ BACK</button>
+      <div class="h1">VOLUME</div>
+      <p class="sub">100% is how it was mixed. Slide up to 150% for more.</p>
+      ${off.length ? `<p class="sub volwarn">${off.join(' and ')} ${off.length > 1 ? 'are' : 'is'} switched OFF on the main menu, so ${off.length > 1 ? 'those sliders stay' : 'that part stays'} quiet.</p>` : ''}
+      <div class="panel vol">${row(['master', 'EVERYTHING', 'The whole game'])}</div>
+      ${VOL_ROWS.map(([h, rows]) => `<div class="volh">${h}</div><div class="panel vol">${rows.map(row).join('')}</div>`).join('')}
+      <div class="row">
+        <button class="btn ghost" data-act="reset">RESET ALL</button>
+        <button class="btn hot" data-act="back">DONE</button>
+      </div>`, {
+      back,
+      reset: () => { try { localStorage.removeItem(VOL_KEY); } catch { } setVolumes(VOL_DEFAULT); this.hud.toast('VOLUME BACK TO NORMAL'); this.volumeScreen(back); },
+    });
+    const store = () => { try { localStorage.setItem(VOL_KEY, JSON.stringify(getVolumes())); } catch { } };
+    for (const el of document.querySelectorAll('#screen [data-vol]')) {
+      const id = el.dataset.vol;
+      el.addEventListener('input', () => {
+        initAudio();
+        setVolumes({ ...getVolumes(), [id]: el.value / 100 });
+        $('vp-' + id).textContent = el.value + '%';
+        el.style.setProperty('--p', el.value / 1.5 + '%');
+      });
+      el.addEventListener('change', () => { store(); volumeSample(id); });
+    }
+  }
+
   // First play ever: show How to Play once before anything else.
   firstTime(next) { const sv = this.save; if (sv.seenHelp) return next(); sv.seenHelp = true; save(); this.help(next); }
   help(back) {
@@ -456,8 +532,10 @@ class Game {
         <li><b>Listen to the music:</b> it builds with you. The fuzz guitar kicks in at the plate, a homer streak adds the synth hook, rides bring the big lead, and NUCLEAR plays it all. Every planet has its own sound.</li>
         <li>Finish <b>challenge cards</b> for bonus feet.</li>
         <li>On a homer, <b>swipe up fast</b> to bat flip.</li>
+        <li>Tap <b>🔊 VOLUME</b> on the main menu (or in TIMEOUT) to set how loud each thing is: the drums, guitar, synth, lead, crowd, game sounds and menu clicks each get their own slider.</li>
         <li>Every pitcher throws a <b>fastball</b> and a slower <b>changeup</b>. Too hard or too easy? Change <b>DIFFICULTY</b> on the main menu.</li>
         <li>Your <b>PLAYER</b> button on the main menu shows your stats and lets you rename, switch players, start a new game, or get a <b>backup code</b> to move your save to another phone.</li>
+        <li>Tap <b>🔄 UPDATE</b> on the main menu to grab the newest version of the game. Your players and progress stay put.</li>
       </ol><p>Desktop: arrows aim, hold space and release to swing. In the ride: arrows steer, space is turbo.</p><p class="credit">3D models, characters and trail effects: Kenney (kenney.nl). Ball and bat textures: ambientCG.com. All CC0. Music made with Suno (suno.com). Thank you!</p></div>
       <button class="btn hot" data-act="back">GOT IT</button>`, { back });
   }
@@ -822,12 +900,14 @@ class Game {
       <div class="chips">
         <button class="chip ${st.muted ? '' : 'on'}" data-act="set:muted">SOUND</button>
         <button class="chip ${st.music ? 'on' : ''}" data-act="set:music">MUSIC</button>
+        <button class="chip" data-act="vol" aria-label="Volume">🔊 VOLUME</button>
         <button class="chip on" data-act="set:diff">DIFFICULTY: ${(DIFFS[st.diff] || DIFFS.pro).name}</button>
       </div>
       <button class="btn" data-act="help">HOW TO PLAY</button>
       <button class="btn ghost" data-act="quit">QUIT TO MENU</button><div class="spacer"></div>`, {
       resume: () => this.resume(),
       help: () => this.help(() => { this.paused = false; this.pause(); }),
+      vol: () => this.volumeScreen(() => { this.paused = false; this.pause(); }),
       set: (k) => { if (k === 'diff') this.cycleDiff(); else { if (k === 'muted') st.muted = !st.muted; else st[k] = !st[k]; this.soundChanged(); save(); this.applySettings(); } this.paused = false; this.pause(); },
       quit: () => { this.paused = false; this.title(); },
     });
@@ -1085,7 +1165,7 @@ Game.prototype.beginBatting = function () {
 // Some apps open links in their own browser and keep a cached copy of the game for days. tools/build_site.sh stamps
 // BUILD and version.json on every deploy (and versions every script URL); if the live version is newer, reload
 // onto a fresh URL. Only on a menu (never mid-round), at most once per version per session.
-const BUILD = '20261209105635';
+const BUILD = '20261209115252';
 async function checkForUpdate() {
   if (BUILD === 'dev' || document.hidden || window.game?.mode !== 'menu') return;
   try {

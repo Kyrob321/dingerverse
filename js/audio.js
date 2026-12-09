@@ -1,7 +1,11 @@
 // SFX and crowd are synthesized. Music is layered Suno loops (assets/music), with the old
 // synth sequencer kept as a fallback if they can't load.
 let ctx = null, master = null, sfxBus = null, musicBus = null, crowdGain = null;
+let fxBus = null, crowdBus = null, uiBus = null, curBus = null;
 let muted = false, musicOn = true;
+// VOLUME page: one level per thing, 0-1.5 (1 = as mixed). SOUND / MUSIC chips still mute on top.
+export const VOL_DEFAULT = { master: 1, music: 1, stomp: 1, riff: 1, hook: 1, lead: 1, bells: 1, sfx: 1, crowd: 1, ui: 1 };
+const VOL = { ...VOL_DEFAULT };
 let noiseBuf = null;
 
 export function initAudio() {
@@ -11,12 +15,15 @@ export function initAudio() {
   try {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
   } catch { return; }
-  master = ctx.createGain(); master.gain.value = 0.9;
+  master = ctx.createGain(); master.gain.value = 0.9 * VOL.master;
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -14; comp.ratio.value = 6;
   master.connect(comp).connect(ctx.destination);
-  sfxBus = ctx.createGain(); sfxBus.gain.value = muted ? 0 : 1; sfxBus.connect(master); // SOUND chip: effects + crowd
-  musicBus = ctx.createGain(); musicBus.gain.value = musicOn ? MUSIC_VOL : 0; musicBus.connect(master); // MUSIC chip, on its own
+  sfxBus = ctx.createGain(); sfxBus.gain.value = muted ? 0 : 1; sfxBus.connect(master); // SOUND chip: effects + crowd + clicks
+  fxBus = ctx.createGain(); fxBus.connect(sfxBus); crowdBus = ctx.createGain(); crowdBus.connect(sfxBus); uiBus = ctx.createGain(); uiBus.connect(sfxBus);
+  curBus = fxBus;
+  musicBus = ctx.createGain(); musicBus.gain.value = musicOn ? MUSIC_VOL * VOL.music : 0; musicBus.connect(master); // MUSIC chip, on its own
+  applyVol();
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -27,11 +34,35 @@ export function initAudio() {
 
 const MUSIC_VOL = 0.7;
 export function setMuted(m) { muted = m; if (sfxBus) sfxBus.gain.value = m ? 0 : 1; if (m) speechSynthesis?.cancel?.(); }
-export function setMusic(on) { musicOn = on; if (musicBus) musicBus.gain.value = on ? MUSIC_VOL : 0; }
+export function setMusic(on) { musicOn = on; if (musicBus) musicBus.gain.value = on ? MUSIC_VOL * VOL.music : 0; }
+export function setVolumes(v = {}) {
+  for (const k in VOL_DEFAULT) { const x = +v[k]; VOL[k] = Number.isFinite(x) ? Math.max(0, Math.min(1.5, x)) : VOL_DEFAULT[k]; }
+  applyVol();
+}
+export const getVolumes = () => ({ ...VOL });
+function applyVol() {
+  if (!ctx) return;
+  const t = now(), k = 0.03;
+  master.gain.setTargetAtTime(0.9 * VOL.master, t, k);
+  musicBus.gain.setTargetAtTime(musicOn ? MUSIC_VOL * VOL.music : 0, t, k);
+  fxBus.gain.setTargetAtTime(VOL.sfx, t, k);
+  crowdBus.gain.setTargetAtTime(VOL.crowd, t, k);
+  uiBus.gain.setTargetAtTime(VOL.ui, t, k);
+  applyMix(0.1);
+}
+// a short sample of one thing, so a slider can be heard while it moves
+export function volumeSample(id) {
+  if (!ctx) return;
+  if (id === 'sfx') sfx.crack(1);
+  else if (id === 'crowd') crowdRoar(0.6, 1.2);
+  else if (id === 'ui') sfx.select();
+  else if (id === 'bells') { for (let i = 0; i < 6; i++) tone(2600 + Math.random() * 2200, 0.12, { type: 'sine', gain: 0.03 * VOL.bells, when: i * 0.12, bus: musicBus }); }
+  else if (id === 'master') { sfx.select(); }
+}
 export const isMuted = () => muted;
 
 function now() { return ctx.currentTime; }
-function noise(dur, { type = 'bandpass', f = 1000, q = 1, gain = 0.5, attack = 0.002, f2 = null, bus = sfxBus, when = 0 } = {}) {
+function noise(dur, { type = 'bandpass', f = 1000, q = 1, gain = 0.5, attack = 0.002, f2 = null, bus = curBus, when = 0 } = {}) {
   if (!ctx) return;
   const t = now() + when;
   const s = ctx.createBufferSource(); s.buffer = noiseBuf;
@@ -43,7 +74,7 @@ function noise(dur, { type = 'bandpass', f = 1000, q = 1, gain = 0.5, attack = 0
   s.connect(fl).connect(g).connect(bus);
   s.start(t, Math.random()); s.stop(t + dur + 0.05);
 }
-function tone(freq, dur, { type = 'square', gain = 0.2, f2 = null, when = 0, attack = 0.005, bus = sfxBus } = {}) {
+function tone(freq, dur, { type = 'square', gain = 0.2, f2 = null, when = 0, attack = 0.005, bus = curBus } = {}) {
   if (!ctx) return;
   const t = now() + when;
   const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq, t);
@@ -101,12 +132,18 @@ export const sfx = {
   },
 };
 
+// menu sounds go on their own bus (MENU CLICKS slider)
+for (const k of ['click', 'select', 'deny', 'cash']) {
+  const f = sfx[k];
+  sfx[k] = (...a) => { curBus = uiBus; try { f(...a); } finally { curBus = fxBus; } };
+}
+
 // ---- crowd bed ----
 function startCrowd() {
   const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
   const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 0.5;
   crowdGain = ctx.createGain(); crowdGain.gain.value = 0.012;
-  s.connect(f).connect(crowdGain).connect(sfxBus); s.start();
+  s.connect(f).connect(crowdGain).connect(crowdBus); s.start();
 }
 export function crowdRoar(level = 1, dur = 2.5) {
   if (!ctx || !crowdGain) return;
@@ -154,6 +191,11 @@ function buildFx() {
 }
 
 function wantedGains() {
+  const g = mixGains();
+  for (const id in g) g[id] *= VOL[id];
+  return g;
+}
+function mixGains() {
   const g = { stomp: 0, riff: 0, hook: 0, lead: 0 };
   if (!M.on) return g;
   if (M.scene === 'menu') { g.stomp = 0.85; g.hook = 0.45; return g; } // menus: stomp + a soft hook
@@ -185,7 +227,7 @@ async function loadLoops() {
   buildFx();
   try {
     const bufs = await Promise.all(Object.keys(LAYERS).map(async id => {
-      const r = await fetch(`assets/music/${id}.m4a?v=20261209105635`);
+      const r = await fetch(`assets/music/${id}.m4a?v=20261209115252`);
       if (!r.ok) throw new Error(id + ' ' + r.status);
       return [id, await decode(await r.arrayBuffer())];
     }));
@@ -221,7 +263,7 @@ function bellTick() {
   if (bellT < now()) bellT = loopT0 + Math.ceil((now() - loopT0) / e8) * e8;
   while (bellT < now() + 0.15) {
     const i = Math.round((bellT - loopT0) / e8) % 8, w = bellT - now();
-    const on = M.on && M.holiday && !M.paused, lvl = M.scene === 'menu' ? 0.35 : 1;
+    const on = M.on && M.holiday && !M.paused, lvl = (M.scene === 'menu' ? 0.35 : 1) * VOL.bells;
     if (on && w >= 0) {
       const acc = i === 2 || i === 6 ? 1 : i % 2 ? 0.45 : 0.7; // backbeat shake
       for (let j = 0; j < 3; j++) tone(2600 + Math.random() * 2200, 0.06 + 0.08 * acc, { type: 'sine', gain: 0.022 * acc * lvl, when: w + j * 0.014, bus: fxIn });
@@ -246,6 +288,7 @@ export function musicRide(on) { M.ride = !!on; applyMix(on ? 0.25 : 0.5); }
 export function musicHeat(n) { M.heat = n; applyMix(0.5); }
 export function musicPause(on) { M.paused = !!on; applyMix(0.3); }
 export function setHoliday(on) { M.holiday = !!on; }
+export const isHoliday = () => M.holiday;
 
 // ---- legacy music: the old synth step sequencer, used only if the Suno loops fail to load ----
 const GROOVES = {

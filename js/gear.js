@@ -1,8 +1,8 @@
 // Crew gear: each crew's signature accessories (blocky, toon-shaded, riding the rig's joints so they swing
 // with the batter) plus a particle aura recipe for the locker. Sprites are Kenney's Particle Pack (CC0).
 import * as THREE from 'three';
-import { toon, outline as hull, canvasTex } from './toon.js?v=20261209105635';
-import { addRecipes, chromeCap } from './balls.js?v=20261209105635';
+import { toon, outline as hull, canvasTex } from './toon.js?v=20261209115252';
+import { addRecipes, chromeCap } from './balls.js?v=20261209115252';
 
 const _v = new THREE.Vector3();
 // A joint's mesh bounds in its own units, plus helpers that place boxes by fractions of those bounds.
