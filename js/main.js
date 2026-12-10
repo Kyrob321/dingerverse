@@ -1,23 +1,23 @@
 // DINGERVERSE — engine, game flow and menus.
 import * as THREE from 'three';
-import { TITLE, PLANETS, CREWS, PERKS, CHALLENGES, BATS, BALLS, CALLS, DIFFS, DIFF_ORDER, PITCHES } from './data.js?v=20261209115252';
-import { Trails, ballThumb, mountPreview, preloadBalls } from './balls.js?v=20261209115252';
-import { batThumb, mountBatPreview, preloadBats } from './bats.js?v=20261209115252';
-import { crewThumb, mountCrewPreview, preloadCrews } from './crews.js?v=20261209115252';
-import { playIntro } from './intro.js?v=20261209115252';
-import { xmasMenu } from './xmas.js?v=20261209115252';
-import { Snow } from './snow.js?v=20261209115252';
+import { TITLE, PLANETS, CREWS, PERKS, CHALLENGES, BATS, BALLS, CALLS, DIFFS, DIFF_ORDER, PITCHES } from './data.js?v=20261209184743';
+import { Trails, ballThumb, mountPreview, preloadBalls } from './balls.js?v=20261209184743';
+import { batThumb, mountBatPreview, preloadBats } from './bats.js?v=20261209184743';
+import { crewThumb, mountCrewPreview, preloadCrews } from './crews.js?v=20261209184743';
+import { playIntro } from './intro.js?v=20261209184743';
+import { xmasMenu } from './xmas.js?v=20261209184743';
+import { Snow } from './snow.js?v=20261209184743';
 // holiday logo: Santa hat on DINGER, a ribbon under it
 const XMAS_LOGO = '<div class="logo xmas"><span class="l1"><i class="hat"></i>DINGER</span><span class="l2">VERSE</span><br><small>THE HOME RUN DERBY THAT LEFT THE PLANET</small><div class="holiday">★ HOLIDAY EDITION ★</div></div>';
-import { buildStadium } from './stadium.js?v=20261209115252';
-import { Batting } from './batting.js?v=20261209115252';
-import { Ride } from './ride.js?v=20261209115252';
-import { Hud } from './hud.js?v=20261209115252';
-import { Particles, Shake } from './fx.js?v=20261209115252';
-import { load, save, reset as resetSave, storageOk, profiles, activeId, createProfile, switchProfile, renameProfile, deleteProfile, exportCode, exportAll, receiveCode, receiveLink, onSaved, hasProfile, cleanName, MAX_PROFILES } from './save.js?v=20261209115252';
+import { buildStadium } from './stadium.js?v=20261209184743';
+import { Batting } from './batting.js?v=20261209184743';
+import { Ride } from './ride.js?v=20261209184743';
+import { Hud } from './hud.js?v=20261209184743';
+import { Particles, Shake } from './fx.js?v=20261209184743';
+import { load, save, reset as resetSave, storageOk, profiles, activeId, createProfile, switchProfile, renameProfile, deleteProfile, exportCode, exportAll, receiveCode, receiveLink, onSaved, hasProfile, cleanName, MAX_PROFILES } from './save.js?v=20261209184743';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-import { loadAll } from './assets.js?v=20261209115252';
-import { initAudio, sfx, playMusic, stopMusic, musicIntensity, musicRide, musicHeat, musicPause, setHoliday, setMuted, setMusic, crowdRoar, setVolumes, getVolumes, volumeSample, VOL_DEFAULT, isHoliday } from './audio.js?v=20261209115252';
+import { loadAll } from './assets.js?v=20261209184743';
+import { initAudio, sfx, playMusic, stopMusic, musicIntensity, musicRide, musicHeat, musicPause, setHoliday, setMuted, setMusic, crowdRoar, setVolumes, getVolumes, volumeSample, VOL_DEFAULT, isHoliday } from './audio.js?v=20261209184743';
 // Holiday edition: sleigh bells ride on the music. Turn off with the rest of the holiday edition (NOTES.md round 8).
 setHoliday(true);
 
@@ -33,7 +33,7 @@ const deviceSound = () => { try { return JSON.parse(localStorage.getItem(SOUND_K
 const VOL_KEY = 'dingerverse-volume-v1';
 const deviceVol = () => { try { return JSON.parse(localStorage.getItem(VOL_KEY)) || {}; } catch { return {}; } };
 const VOL_ROWS = [
-  ['MUSIC', [['music', 'ALL MUSIC', 'The whole soundtrack'], ['stomp', 'DRUMS & CLAPS', 'The stomp and the “hey!” shouts'], ['riff', 'FUZZ GUITAR', 'Kicks in at the plate'], ['hook', 'SYNTH HOOK', 'Menus and homer streaks'], ['lead', 'BIG LEAD', 'Homer rides and NUCLEAR'], ['bells', 'SLEIGH BELLS', 'Holiday edition', 'holiday']]],
+  ['MUSIC', [['music', 'ALL MUSIC', 'The whole soundtrack'], ['stomp', 'DRUMS & CLAPS', 'The stomp and the “hey!” shouts'], ['riff', 'FUZZ GUITAR', 'Kicks in at the plate'], ['hook', 'SYNTH HOOK', 'Menus and homer streaks'], ['lead', 'BIG LEAD', 'Homer rides and NUCLEAR'], ['organ', 'BALLPARK ORGAN', 'Menu chords and the homer charge call'], ['bells', 'SLEIGH BELLS', 'Holiday edition', 'holiday']]],
   ['SOUND', [['sfx', 'GAME SOUNDS', 'Bat cracks, smashes, coins, booms'], ['crowd', 'CROWD', 'The stadium roar'], ['ui', 'MENU CLICKS', 'Buttons and buying']]],
 ];
 const PERK_ICON = { ball: '●', boom: '✸', mag: 'U', bat: '/', eye: '◎', fire: '▲', two: '2', jet: '»', plus: '+', moon: '☾', coin: '¢', card: '♠' };
@@ -529,7 +529,7 @@ class Game {
         <li>You get <b>${SWINGS} swings</b> a round. Every swing uses one, homer or not, and so does taking a strike. Taking a ball is free.</li>
         <li>The round ends when your swings run out. Make them count.</li>
         <li>3 homers in a row = <b>NUCLEAR</b>. Everything gets hotter.</li>
-        <li><b>Listen to the music:</b> it builds with you. The fuzz guitar kicks in at the plate, a homer streak adds the synth hook, rides bring the big lead, and NUCLEAR plays it all. Every planet has its own sound.</li>
+        <li><b>Listen to the music:</b> it builds with you. The fuzz guitar kicks in at the plate, a homer streak adds the synth hook, rides bring the big lead, and NUCLEAR plays it all. Every planet has its own sound. The menu music keeps rolling through the layers, and a <b>ballpark organ</b> plays chords there and a bugle “charge!” on every homer (turn it up or down on the 🔊 VOLUME page).</li>
         <li>Finish <b>challenge cards</b> for bonus feet.</li>
         <li>On a homer, <b>swipe up fast</b> to bat flip.</li>
         <li>Tap <b>🔊 VOLUME</b> on the main menu (or in TIMEOUT) to set how loud each thing is: the drums, guitar, synth, lead, crowd, game sounds and menu clicks each get their own slider.</li>
@@ -1165,7 +1165,7 @@ Game.prototype.beginBatting = function () {
 // Some apps open links in their own browser and keep a cached copy of the game for days. tools/build_site.sh stamps
 // BUILD and version.json on every deploy (and versions every script URL); if the live version is newer, reload
 // onto a fresh URL. Only on a menu (never mid-round), at most once per version per session.
-const BUILD = '20261209115252';
+const BUILD = '20261209184743';
 async function checkForUpdate() {
   if (BUILD === 'dev' || document.hidden || window.game?.mode !== 'menu') return;
   try {

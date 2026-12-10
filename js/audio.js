@@ -1,10 +1,10 @@
 // SFX and crowd are synthesized. Music is layered Suno loops (assets/music), with the old
 // synth sequencer kept as a fallback if they can't load.
 let ctx = null, master = null, sfxBus = null, musicBus = null, crowdGain = null;
-let fxBus = null, crowdBus = null, uiBus = null, curBus = null;
+let fxBus = null, crowdBus = null, uiBus = null, curBus = null, organBus = null;
 let muted = false, musicOn = true;
 // VOLUME page: one level per thing, 0-1.5 (1 = as mixed). SOUND / MUSIC chips still mute on top.
-export const VOL_DEFAULT = { master: 1, music: 1, stomp: 1, riff: 1, hook: 1, lead: 1, bells: 1, sfx: 1, crowd: 1, ui: 1 };
+export const VOL_DEFAULT = { master: 1, music: 1, stomp: 1, riff: 1, hook: 1, lead: 1, bells: 1, organ: 1, sfx: 1, crowd: 1, ui: 1 };
 const VOL = { ...VOL_DEFAULT };
 let noiseBuf = null;
 
@@ -23,6 +23,7 @@ export function initAudio() {
   fxBus = ctx.createGain(); fxBus.connect(sfxBus); crowdBus = ctx.createGain(); crowdBus.connect(sfxBus); uiBus = ctx.createGain(); uiBus.connect(sfxBus);
   curBus = fxBus;
   musicBus = ctx.createGain(); musicBus.gain.value = musicOn ? MUSIC_VOL * VOL.music : 0; musicBus.connect(master); // MUSIC chip, on its own
+  organBus = ctx.createGain(); organBus.gain.value = VOL.organ; organBus.connect(musicBus); // ballpark organ: part of the music
   applyVol();
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
@@ -48,6 +49,7 @@ function applyVol() {
   fxBus.gain.setTargetAtTime(VOL.sfx, t, k);
   crowdBus.gain.setTargetAtTime(VOL.crowd, t, k);
   uiBus.gain.setTargetAtTime(VOL.ui, t, k);
+  if (organBus) organBus.gain.setTargetAtTime(VOL.organ, t, k);
   applyMix(0.1);
 }
 // a short sample of one thing, so a slider can be heard while it moves
@@ -57,6 +59,7 @@ export function volumeSample(id) {
   else if (id === 'crowd') crowdRoar(0.6, 1.2);
   else if (id === 'ui') sfx.select();
   else if (id === 'bells') { for (let i = 0; i < 6; i++) tone(2600 + Math.random() * 2200, 0.12, { type: 'sine', gain: 0.03 * VOL.bells, when: i * 0.12, bus: musicBus }); }
+  else if (id === 'organ') organPhrase(CHARGE);
   else if (id === 'master') { sfx.select(); }
 }
 export const isMuted = () => muted;
@@ -85,7 +88,41 @@ function tone(freq, dur, { type = 'square', gain = 0.2, f2 = null, when = 0, att
   o.connect(g).connect(bus); o.start(t); o.stop(t + dur + 0.05);
 }
 
+// ---- ballpark organ: synthesized drawbar organ (no files). Notes are semitones from E4; the key is E minor / G major. ----
+const hz = (n) => 329.63 * 2 ** (n / 12);
+const DRAW = [[0.5, 0.45], [1, 1], [2, 0.7], [3, 0.3], [4, 0.2]]; // [harmonic of the note, level]: 16' 8' 4' 2⅔' 2'
+function organNote(n, dur, { when = 0, gain = 0.05, bus = organBus } = {}) {
+  if (!ctx || !bus) return;
+  const t = now() + when, f = hz(n);
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3800;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.012);
+  g.gain.setValueAtTime(gain * 0.9, t + Math.max(0.02, dur - 0.06)); g.gain.linearRampToValueAtTime(0, t + dur + 0.05);
+  lp.connect(g).connect(bus);
+  const lfo = ctx.createOscillator(), lg = ctx.createGain(); // slow vibrato, like the rotating speaker
+  lfo.frequency.value = 6.2; lg.gain.value = 7; lfo.connect(lg); lfo.start(t); lfo.stop(t + dur + 0.1);
+  for (const [h, lv] of DRAW) {
+    const o = ctx.createOscillator(), og = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = f * h; og.gain.value = lv * 0.3;
+    lg.connect(o.detune); o.connect(og).connect(lp); o.start(t); o.stop(t + dur + 0.1);
+  }
+  noise(0.02, { type: 'highpass', f: 3000, gain: gain * 0.5, bus, when }); // key click
+}
+// a phrase: [semitones[], beats] pairs ([] = rest); 125 BPM like the music
+function organPhrase(ph, { when = 0, gain = 0.05, bus = organBus } = {}) {
+  let t = when;
+  for (const [ns, beats] of ph) {
+    const d = beats * BEAT;
+    for (const n of [].concat(ns)) organNote(n, Math.max(0.08, d * 0.92), { when: t, gain: gain / Math.sqrt([].concat(ns).length), bus });
+    t += d;
+  }
+}
+const CHARGE = [[-5, 0.5], [0, 0.5], [3, 0.5], [7, 1], [[], 0.5], [3, 0.5], [7, 2]]; // "da da da DA ... da DAAA" (B3 E4 G4 B4 ... G4 B4)
+const SAD_ORGAN = [[10, 0.5], [7, 0.5], [3, 0.5], [-2, 2]];
+
 export const sfx = {
+  charge() { organPhrase(CHARGE, { when: 0.5, gain: 0.07 }); }, // homer sting, after the crack
+  organSad() { organPhrase(SAD_ORGAN, { gain: 0.06 }); },
   crack(power = 1) { // bat on ball
     noise(0.08, { type: 'highpass', f: 1800, gain: 0.9 * power });
     tone(1400, 0.05, { type: 'triangle', gain: 0.5 * power, f2: 500 });
@@ -170,7 +207,21 @@ const FLAVOR = { // lp: low-pass Hz, shelf: high-shelf dB, drive: 0-1 grit, wet/
   ice: { lp: 20000, shelf: 5, drive: 0, wet: 0.18, time: BEAT / 4, fb: 0.32 },     // bright, shimmery
   void: { lp: 1700, shelf: -3, drive: 0.12, wet: 0.4, time: BEAT * 1.5, fb: 0.5 }, // dark, echoey
 };
-const M = { scene: 'menu', planet: 'city', ride: false, heat: 0, nuclear: false, paused: false, on: false, holiday: false };
+// Menu music rolls through these 8-bar sections one after another, so it keeps building and changing instead of
+// repeating one pattern. g = layer levels, org = ballpark organ (chord stabs; 'charge' ends with the bugle call).
+const MENU_SECS = [
+  { g: { stomp: 0.85, hook: 0.45 } },
+  { g: { stomp: 0.85, riff: 0.5 } },
+  { g: { stomp: 0.85, hook: 0.5, lead: 0.4 } },
+  { g: { stomp: 0.85, riff: 0.45, hook: 0.3 }, org: 'stabs' },
+  { g: { stomp: 0.85, lead: 0.5 } },
+  { g: { stomp: 0.85, riff: 0.5, hook: 0.45 } },
+  { g: { stomp: 0.85, hook: 0.4, lead: 0.3 }, org: 'charge' },
+  { g: { stomp: 0.85, riff: 0.55, lead: 0.45 } },
+];
+const SEC_LEN = 8 * 4 * BEAT; // s per section
+const ORG_PROG = [[0, 3, 7], [0, 3, 7], [-4, 0, 3], [-4, 0, 3], [3, 7, 10], [3, 7, 10], [-2, 2, 5], [-2, 2, 5]]; // Em Em C C G G D D (bar by bar)
+const M = { sec: 0, scene: 'menu', planet: 'city', ride: false, heat: 0, nuclear: false, paused: false, on: false, holiday: false };
 let loops = null, loadState = 'idle', fxIn = null, fxNodes = null, loopT0 = 0, bellTimer = null, bellT = 0;
 
 function buildFx() {
@@ -198,7 +249,7 @@ function wantedGains() {
 function mixGains() {
   const g = { stomp: 0, riff: 0, hook: 0, lead: 0 };
   if (!M.on) return g;
-  if (M.scene === 'menu') { g.stomp = 0.85; g.hook = 0.45; return g; } // menus: stomp + a soft hook
+  if (M.scene === 'menu') { Object.assign(g, MENU_SECS[M.sec % MENU_SECS.length].g); return g; } // menus: a rolling arrangement
   g.stomp = MIX.stomp;
   if (M.ride) { g.hook = MIX.hook; g.lead = MIX.lead; }             // homer ride: soaring
   else { g.riff = MIX.riff; if (M.heat >= 1) g.hook = MIX.hook * 0.85; } // at-bat: riff; hook joins on a streak
@@ -227,7 +278,7 @@ async function loadLoops() {
   buildFx();
   try {
     const bufs = await Promise.all(Object.keys(LAYERS).map(async id => {
-      const r = await fetch(`assets/music/${id}.m4a?v=20261209115252`);
+      const r = await fetch(`assets/music/${id}.m4a?v=20261209184743`);
       if (!r.ok) throw new Error(id + ' ' + r.status);
       return [id, await decode(await r.arrayBuffer())];
     }));
@@ -259,10 +310,17 @@ function decode(ab) { return new Promise((ok, no) => { const p = ctx.decodeAudio
 // holiday edition: sleigh bells on the eighths, in time with the loops (synthesized, no file)
 function bellTick() {
   if (!ctx || loadState !== 'ready') return;
+  const sec = Math.floor(Math.max(0, now() - loopT0) / SEC_LEN) % MENU_SECS.length;
+  if (sec !== M.sec) { M.sec = sec; if (M.scene === 'menu') applyMix(1.6); } // slow crossfade into the next section
   const e8 = BEAT / 2;
   if (bellT < now()) bellT = loopT0 + Math.ceil((now() - loopT0) / e8) * e8;
   while (bellT < now() + 0.15) {
-    const i = Math.round((bellT - loopT0) / e8) % 8, w = bellT - now();
+    const i0 = Math.round((bellT - loopT0) / e8), i = i0 % 8, w = bellT - now();
+    if (M.on && M.scene === 'menu' && !M.paused && w >= 0) {
+      const bar = Math.floor(i0 / 8), sb = bar % 8, st = i0 % 8, so = MENU_SECS[Math.floor(bar / 8) % MENU_SECS.length].org;
+      if (so && st === 0 && so === 'charge' && sb === 6) organPhrase(CHARGE, { when: w, gain: 0.05 });
+      else if (so && !(so === 'charge' && sb >= 6) && (st === 0 || st === 3 || st === 6)) organPhrase([[ORG_PROG[sb], st === 0 ? 1.2 : 0.7]], { when: w, gain: 0.07 });
+    }
     const on = M.on && M.holiday && !M.paused, lvl = (M.scene === 'menu' ? 0.35 : 1) * VOL.bells;
     if (on && w >= 0) {
       const acc = i === 2 || i === 6 ? 1 : i % 2 ? 0.45 : 0.7; // backbeat shake

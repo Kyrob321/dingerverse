@@ -1,6 +1,6 @@
 // Chunky low-poly characters built from primitives, animated procedurally.
 import * as THREE from 'three';
-import { part, toon, outline } from './toon.js?v=20261209115252';
+import { part, toon, outline } from './toon.js?v=20261209184743';
 
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const sph = (r, ws = 14, hs = 10) => new THREE.SphereGeometry(r, ws, hs);

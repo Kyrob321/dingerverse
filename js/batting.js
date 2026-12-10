@@ -1,14 +1,14 @@
 // Batting: pitches, the aim-and-release swing, contact model, batted-ball flight.
 import * as THREE from 'three';
-import { PITCHES, CALLS, DIFFS, PLANETS } from './data.js?v=20261209115252';
-import { buildBatter, buildPitcher, setBatterPose, setPitcherPose, play as playClip, tick as tickChar } from './blocky.js?v=20261209115252';
-import { FT, dirFromSpray, fenceFeet } from './stadium.js?v=20261209115252';
-import { part, toon } from './toon.js?v=20261209115252';
-import { makeBall, setBomb } from './balls.js?v=20261209115252';
-import { SwingRibbon } from './bats.js?v=20261209115252';
-import { sfx, crowdRoar } from './audio.js?v=20261209115252';
-import { vibrate } from './fx.js?v=20261209115252';
-import { rideStartState, rideFov, rideCamOffset } from './ride.js?v=20261209115252';
+import { PITCHES, CALLS, DIFFS, PLANETS } from './data.js?v=20261209184743';
+import { buildBatter, buildPitcher, setBatterPose, setPitcherPose, play as playClip, tick as tickChar } from './blocky.js?v=20261209184743';
+import { FT, dirFromSpray, fenceFeet } from './stadium.js?v=20261209184743';
+import { part, toon } from './toon.js?v=20261209184743';
+import { makeBall, setBomb } from './balls.js?v=20261209184743';
+import { SwingRibbon } from './bats.js?v=20261209184743';
+import { sfx, crowdRoar } from './audio.js?v=20261209184743';
+import { vibrate } from './fx.js?v=20261209184743';
+import { rideStartState, rideFov, rideCamOffset } from './ride.js?v=20261209184743';
 
 const ZONE = { x0: -0.24, x1: 0.24, y0: 0.5, y1: 1.08 };
 const RELEASE = new THREE.Vector3(-0.45, 1.85, -16.9);
@@ -344,6 +344,7 @@ export class Batting {
     this.state = 'flight';
     if (hr) {
       crowdRoar(1, 4); this.g.stadium.crowd.userData.hype = 1;
+      sfx.charge();
       playClip(this.pitcher, 'emote-no', true);
       hud.callout(pick(CALLS.hr), 'hr');
       const nm = this.g.run?.mode !== 'versus' && this.g.save?.name;

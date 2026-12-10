@@ -1,7 +1,7 @@
 // Locker-room bats: a lathe-turned bat with its own material per bat (ambientCG wood, drawn shine maps),
 // a glowing swing ribbon and a sprite trail off the barrel. Reuses the ball module's textures, trails and preview renderer.
 import * as THREE from 'three';
-import { tex, glossCap, chromeCap, goldCap, iceCap, glowTex, Trails, PREVIEW_BOOST, previewer, ballsReady } from './balls.js?v=20261209115252';
+import { tex, glossCap, chromeCap, goldCap, iceCap, glowTex, Trails, PREVIEW_BOOST, previewer, ballsReady } from './balls.js?v=20261209184743';
 
 // radius, height (metres) from knob to end cap
 const PROFILE = [[0, 0], [0.037, 0], [0.039, 0.018], [0.024, 0.034], [0.021, 0.12], [0.021, 0.3], [0.025, 0.43], [0.033, 0.55], [0.041, 0.66], [0.046, 0.78], [0.047, 0.88], [0.044, 0.925], [0.03, 0.948], [0, 0.952]];
